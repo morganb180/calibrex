@@ -142,6 +142,7 @@ export default function WorkoutScreen() {
   const currentExerciseIndexRef = useRef<number>(-1);
   const workoutExercisesRef = useRef<ExerciseData[]>([]);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const setStartTimeRef = useRef<number | null>(null);
 
   useEffect(() => {
     currentExerciseIndexRef.current = currentExerciseIndex;
@@ -192,8 +193,10 @@ export default function WorkoutScreen() {
   );
 
   const handleSetStart = useCallback(() => {
+    const now = Date.now();
     setIsSetActive(true);
-    setSetStartTime(Date.now());
+    setSetStartTime(now);
+    setStartTimeRef.current = now;
     setRepCount(0);
     if (hapticEnabled) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -204,7 +207,8 @@ export default function WorkoutScreen() {
     (count: number) => {
       setIsSetActive(false);
       const endTime = Date.now();
-      const duration = setStartTime ? Math.floor((endTime - setStartTime) / 1000) : 0;
+      const startTime = setStartTimeRef.current;
+      const duration = startTime ? Math.floor((endTime - startTime) / 1000) : 0;
       const exerciseIdx = currentExerciseIndexRef.current;
 
       if (hapticEnabled) {
@@ -234,8 +238,9 @@ export default function WorkoutScreen() {
 
       setRepCount(0);
       setSetStartTime(null);
+      setStartTimeRef.current = null;
     },
-    [hapticEnabled, setStartTime]
+    [hapticEnabled]
   );
 
   const handleExerciseChange = async (newExercise: Exercise) => {

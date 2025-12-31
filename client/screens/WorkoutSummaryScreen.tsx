@@ -35,6 +35,14 @@ export default function WorkoutSummaryScreen({ route }: Props) {
   const { theme } = useTheme();
   const { workoutData } = route.params;
 
+  const safeWorkoutData = workoutData || {
+    startTime: Date.now(),
+    endTime: Date.now(),
+    exercises: [],
+    totalReps: 0,
+    totalDuration: 0,
+  };
+
   const [displayName, setDisplayNameState] = useState("Athlete");
   const [avatarIdx, setAvatarIdx] = useState(0);
 
@@ -62,14 +70,14 @@ export default function WorkoutSummaryScreen({ route }: Props) {
   }, [navigation, theme.primary]);
 
   const getTotalSets = () => {
-    return workoutData.exercises.reduce((total, ex) => total + ex.sets.length, 0);
+    return safeWorkoutData.exercises.reduce((total, ex) => total + ex.sets.length, 0);
   };
 
   const getExerciseReps = (exerciseData: ExerciseData) => {
     return exerciseData.sets.reduce((total, set) => total + set.reps, 0);
   };
 
-  const exercisesWithSets = workoutData.exercises.filter((ex) => ex.sets.length > 0);
+  const exercisesWithSets = safeWorkoutData.exercises.filter((ex) => ex.sets.length > 0);
 
   return (
     <ThemedView style={styles.container}>
@@ -101,7 +109,7 @@ export default function WorkoutSummaryScreen({ route }: Props) {
               <Feather name="repeat" size={24} color={theme.success} />
             </View>
             <ThemedText type="h1" style={styles.statNumber}>
-              {workoutData.totalReps}
+              {safeWorkoutData.totalReps}
             </ThemedText>
             <ThemedText type="small" style={{ color: theme.textSecondary }}>
               Total Reps
@@ -113,7 +121,7 @@ export default function WorkoutSummaryScreen({ route }: Props) {
               <Feather name="clock" size={24} color={theme.primary} />
             </View>
             <ThemedText type="h1" style={styles.statNumber}>
-              {formatDuration(workoutData.totalDuration)}
+              {formatDuration(safeWorkoutData.totalDuration)}
             </ThemedText>
             <ThemedText type="small" style={{ color: theme.textSecondary }}>
               Duration

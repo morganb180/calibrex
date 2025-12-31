@@ -89,33 +89,25 @@ export default function WorkoutScreen() {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       }
 
-      setWorkoutExercises((prev) => {
-        const updated = [...prev];
-        if (currentExerciseIndex >= 0 && updated[currentExerciseIndex]) {
-          updated[currentExerciseIndex].sets.push({
-            reps: count,
-            duration,
-            timestamp: Date.now(),
-          });
-        }
-        return updated;
-      });
+      if (count > 0) {
+        setWorkoutExercises((prev) => {
+          const updated = [...prev];
+          if (currentExerciseIndex >= 0 && updated[currentExerciseIndex]) {
+            updated[currentExerciseIndex].sets.push({
+              reps: count,
+              duration,
+              timestamp: Date.now(),
+            });
+          }
+          return updated;
+        });
+      }
 
       setRepCount(0);
       setSetStartTime(null);
     },
     [hapticEnabled, setStartTime, currentExerciseIndex]
   );
-
-  const findOrCreateExerciseIndex = useCallback((targetExercise: Exercise) => {
-    const existingIndex = workoutExercises.findIndex((e) => e.exercise === targetExercise);
-    if (existingIndex >= 0) {
-      return existingIndex;
-    }
-    const newExercise: ExerciseData = { exercise: targetExercise, sets: [] };
-    setWorkoutExercises((prev) => [...prev, newExercise]);
-    return workoutExercises.length;
-  }, [workoutExercises]);
 
   const handleExerciseChange = async (newExercise: Exercise) => {
     if (isSetActive && repCounterRef.current) {
@@ -130,8 +122,22 @@ export default function WorkoutScreen() {
     }
 
     if (isWorkoutActive) {
-      const idx = findOrCreateExerciseIndex(newExercise);
-      setCurrentExerciseIndex(idx);
+      setWorkoutExercises((prev) => {
+        const existingIndex = prev.findIndex((e) => e.exercise === newExercise);
+        if (existingIndex >= 0) {
+          setCurrentExerciseIndex(existingIndex);
+          return prev;
+        }
+        const newExerciseData: ExerciseData = { exercise: newExercise, sets: [] };
+        setCurrentExerciseIndex(prev.length);
+        return [...prev, newExerciseData];
+      });
+    }
+  };
+
+  const handleManualEndSet = () => {
+    if (repCounterRef.current) {
+      repCounterRef.current.forceEndSet();
     }
   };
 
@@ -292,13 +298,24 @@ export default function WorkoutScreen() {
           ) : null}
 
           {isWorkoutActive ? (
-            <Button
-              onPress={endWorkout}
-              variant="destructive"
-              style={styles.mainButton}
-            >
-              End Workout
-            </Button>
+            <View style={styles.buttonRow}>
+              {isSetActive ? (
+                <Button
+                  onPress={handleManualEndSet}
+                  variant="secondary"
+                  style={styles.flexButton}
+                >
+                  End Set
+                </Button>
+              ) : null}
+              <Button
+                onPress={endWorkout}
+                variant="destructive"
+                style={isSetActive ? styles.flexButton : styles.mainButton}
+              >
+                End Workout
+              </Button>
+            </View>
           ) : (
             <Button
               onPress={handleOpenPairingModal}
@@ -372,6 +389,13 @@ const styles = StyleSheet.create({
     padding: Spacing.md,
     borderRadius: 12,
     alignItems: "center",
+  },
+  buttonRow: {
+    flexDirection: "row",
+    gap: Spacing.md,
+  },
+  flexButton: {
+    flex: 1,
   },
   mainButton: {
     width: "100%",

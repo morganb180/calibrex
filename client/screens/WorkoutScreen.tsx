@@ -440,7 +440,7 @@ export default function WorkoutScreen() {
             <View style={styles.metricsGrid}>
               <MetricCard label="TOTAL REPS" value={getTotalReps()} color={theme.primary} />
               <MetricCard label="SETS" value={getTotalSets()} />
-              <MetricCard label="DURATION" value={formatTime(elapsedTime)} />
+              <MetricCard label="WORKOUT" value={formatTime(elapsedTime)} />
               <MetricCard label="EXERCISES" value={workoutExercises.length} />
             </View>
 
@@ -453,7 +453,7 @@ export default function WorkoutScreen() {
               {isSetActive ? (
                 <Button
                   onPress={handleManualEndSet}
-                  variant="destructive"
+                  variant="secondary"
                   style={styles.mainButton}
                 >
                   End Set

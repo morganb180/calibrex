@@ -1,12 +1,21 @@
 import React from "react";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import MainTabNavigator from "@/navigation/MainTabNavigator";
-import ModalScreen from "@/screens/ModalScreen";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
+import WorkoutScreen from "@/screens/WorkoutScreen";
+import SettingsScreen from "@/screens/SettingsScreen";
+import WorkoutSummaryScreen from "@/screens/WorkoutSummaryScreen";
+
+export type WorkoutSummaryData = {
+  totalReps: number;
+  setNumber: number;
+  duration: number;
+  exerciseName: string;
+};
 
 export type RootStackParamList = {
-  Main: undefined;
-  Modal: undefined;
+  Workout: undefined;
+  Settings: undefined;
+  WorkoutSummary: WorkoutSummaryData;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -17,16 +26,24 @@ export default function RootStackNavigator() {
   return (
     <Stack.Navigator screenOptions={screenOptions}>
       <Stack.Screen
-        name="Main"
-        component={MainTabNavigator}
+        name="Workout"
+        component={WorkoutScreen}
         options={{ headerShown: false }}
       />
       <Stack.Screen
-        name="Modal"
-        component={ModalScreen}
+        name="Settings"
+        component={SettingsScreen}
         options={{
           presentation: "modal",
-          headerTitle: "Modal",
+          headerTitle: "Settings",
+        }}
+      />
+      <Stack.Screen
+        name="WorkoutSummary"
+        component={WorkoutSummaryScreen}
+        options={{
+          presentation: "modal",
+          headerTitle: "Set Complete",
         }}
       />
     </Stack.Navigator>

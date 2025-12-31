@@ -1,0 +1,215 @@
+  Build an iOS app for the Calibrex BLE fitness sensor
+
+  Overview
+
+  Calibrex is a Bluetooth Low Energy (BLE) workout sensor that streams IMU data at ~24 Hz. The app connects to the sensor, counts exercise reps in real-time, and displays workout stats.
+
+  BLE Protocol
+
+  Service UUID: 0000AAAA-EAD2-11E7-80C1-9A214CF093AE
+  Control Characteristic: 0000BBBB-EAD3-11E7-80C1-9A214CF093AE (write)
+  Data Characteristic: 00006666-EAD3-11E7-80C1-9A214CF093AE (notify)
+  Battery Service: 180F / Battery Char: 2A19
+
+  Commands: Write 0x01 to start streaming, 0x00 to stop
+
+  Data Packet (16 bytes, little-endian):
+  - Bytes 0-5: Accel X, Y, Z (3 × Int16)
+  - Bytes 6-11: Gyro X, Y, Z (3 × Int16)
+  - Bytes 12-15: Counter (UInt32, microseconds)
+
+  Rep Counting Algorithm
+
+  Uses gyroscope direction-change detection - counts when rotation reverses direction.
+
+  Two Modes:
+
+  1. AUTO mode (default): Checks all 3 gyro axes independently, each axis tracks its own half-reps. May have ~20% overcount but works for any exercise.
+  2. Exercise mode: Uses only the optimal axis for selected exercise (more accurate).
+
+  Exercise → Axis Mapping:
+
+  | Exercise       | Gyro Axis |
+  |----------------|-----------|
+  | Bicep Curl     | Z         |
+  | Bench Press    | X         |
+  | Squat          | Y         |
+  | Bent-over Row  | Z         |
+  | Shoulder Press | X         |
+
+  Core Algorithm:
+
+  Per axis:
+    1. Apply EWMA smoothing (alpha = 0.2)
+    2. If |smoothed| > 100 (motion threshold):
+       - Track sign (+1 or -1)
+       - On sign change with 600ms debounce:
+         - If this axis has pending half-rep → complete rep
+         - Else → mark half-rep pending on this axis
+    3. End set after 5s inactivity
+
+  Swift Implementation
+
+  import Foundation
+
+  enum Exercise: String, CaseIterable, Identifiable {
+      case auto = "Auto"
+      case curl = "Bicep Curl"
+      case bench = "Bench Press"
+      case squat = "Squat"
+      case row = "Bent-over Row"
+      case shoulder = "Shoulder Press"
+
+      var id: String { rawValue }
+
+      var targetAxis: GyroAxis? {
+          switch self {
+          case .auto: return nil
+          case .curl, .row: return .z
+          case .bench, .shoulder: return .x
+          case .squat: return .y
+          }
+      }
+  }
+
+  enum GyroAxis: String { case x, y, z }
+
+  class RepCounter: ObservableObject {
+      var onRep: ((Int) -> Void)?
+      var onSetStart: (() -> Void)?
+      var onSetEnd: ((Int) -> Void)?
+
+      @Published var exercise: Exercise = .auto
+
+      // Per-axis state
+      private var smoothed: [GyroAxis: Double] = [.x: 0, .y: 0, .z: 0]
+      private var lastSign: [GyroAxis: Int] = [.x: 0, .y: 0, .z: 0]
+      private var pendingHalfRep: [GyroAxis: Bool] = [.x: false, .y: false, .z: false]
+      private var halfRepTime: [GyroAxis: Date] = [:]
+
+      // Shared debounce
+      private var lastChangeTime: Date?
+      private let minRepInterval: TimeInterval = 0.6
+      private let motionThreshold: Double = 100.0
+      private let smoothingAlpha: Double = 0.2
+
+      // Tracking
+      private var repCount = 0
+      private var setActive = false
+      private var lastActivityTime: Date?
+      private let inactivityTimeout: TimeInterval = 5.0
+
+      func processSample(gyroX: Int16, gyroY: Int16, gyroZ: Int16) {
+          let values: [GyroAxis: Double] = [
+              .x: Double(gyroX), .y: Double(gyroY), .z: Double(gyroZ)
+          ]
+
+          // Smooth all axes
+          for axis in [GyroAxis.x, .y, .z] {
+              let prev = smoothed[axis] ?? 0
+              smoothed[axis] = smoothingAlpha * values[axis]! + (1 - smoothingAlpha) * prev
+          }
+
+          // Determine which axes to check
+          let axes: [GyroAxis] = exercise.targetAxis.map { [$0] } ?? [.x, .y, .z]
+
+          for axis in axes {
+              processAxis(axis)
+          }
+
+          checkInactivity()
+      }
+
+      private func processAxis(_ axis: GyroAxis) {
+          let value = smoothed[axis] ?? 0
+          guard abs(value) > motionThreshold else { return }
+
+          let currentSign = value >= 0 ? 1 : -1
+          let prevSign = lastSign[axis] ?? 0
+
+          if prevSign != 0 && currentSign != prevSign {
+              let now = Date()
+              let timeSinceLast = lastChangeTime.map { now.timeIntervalSince($0) } ?? .infinity
+
+              if timeSinceLast >= minRepInterval {
+                  lastChangeTime = now
+                  lastActivityTime = now
+
+                  if !setActive {
+                      setActive = true
+                      onSetStart?()
+                  }
+
+                  if pendingHalfRep[axis] == true {
+                      repCount += 1
+                      pendingHalfRep[axis] = false
+                      onRep?(repCount)
+                  } else {
+                      pendingHalfRep[axis] = true
+                      halfRepTime[axis] = now
+                  }
+              }
+          }
+
+          lastSign[axis] = currentSign
+      }
+
+      private func checkInactivity() {
+          guard setActive,
+                let last = lastActivityTime,
+                Date().timeIntervalSince(last) > inactivityTimeout else { return }
+          forceEndSet()
+      }
+
+      func forceEndSet() {
+          guard setActive else { return }
+          setActive = false
+          pendingHalfRep = [.x: false, .y: false, .z: false]
+          onSetEnd?(repCount)
+          repCount = 0
+      }
+
+      func reset() {
+          smoothed = [.x: 0, .y: 0, .z: 0]
+          lastSign = [.x: 0, .y: 0, .z: 0]
+          pendingHalfRep = [.x: false, .y: false, .z: false]
+          halfRepTime = [:]
+          lastChangeTime = nil
+          repCount = 0
+          setActive = false
+          lastActivityTime = nil
+      }
+  }
+
+  UI Requirements
+
+  Main Screen
+
+  - Large rep counter (big number, centered)
+  - "SET IN PROGRESS" indicator when active
+  - Exercise picker (Picker with all Exercise cases)
+  - Connection status indicator
+  - Battery level
+  - Start/Stop Workout button
+  - Haptic feedback on each rep
+
+  Exercise Selection
+
+  - Default to "Auto"
+  - Persist selection with @AppStorage
+  - Show description: "Auto mode works for any exercise. Select specific exercise for best accuracy."
+
+  Workout Summary (after set ends)
+
+  - Total reps, set count, average tempo, duration
+
+  Design
+
+  - SwiftUI, iOS 16+
+  - Dark mode support
+  - Large touch targets
+
+  Info.plist
+
+  <key>NSBluetoothAlwaysUsageDescription</key>
+  <string>Calibrex needs Bluetooth to connect to your workout sensor.</string>

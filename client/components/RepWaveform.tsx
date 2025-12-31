@@ -251,6 +251,60 @@ export const RepWaveform = forwardRef<RepWaveformHandle, RepWaveformProps>(
       return { path: d, peakPositions };
     }, [chartWidth]);
 
+    const generateAlignedGhostPath = useCallback((
+      ghostSamples: RawSample[],
+      currentSamples: RawSample[],
+      currentRepStart: number,
+      maxValue: number,
+      numPoints: number
+    ): string => {
+      if (ghostSamples.length < 2) return "";
+      
+      const currentRepSamples = currentSamples.slice(currentRepStart);
+      if (currentRepSamples.length < 2) return "";
+      
+      const currentProgress = currentRepSamples.length / ghostSamples.length;
+      const ghostPointsToShow = Math.min(ghostSamples.length, Math.floor(ghostSamples.length * Math.min(currentProgress, 1)));
+      
+      if (ghostPointsToShow < 2) return "";
+      
+      const ghostSlice = ghostSamples.slice(0, ghostPointsToShow);
+      const resampled = resampleData(ghostSlice, numPoints);
+      const smoothed = smoothData(smoothData(resampled, 5), 3);
+      
+      const normalizeY = (value: number) => {
+        const normalized = (value / maxValue) * (CHART_HEIGHT / 2 - 8);
+        return BASELINE_Y - normalized;
+      };
+      
+      const points = smoothed.map((value, index) => ({
+        x: (index / (numPoints - 1)) * chartWidth,
+        y: normalizeY(value),
+      }));
+      
+      if (points.length < 4) {
+        let d = `M ${points[0].x} ${points[0].y}`;
+        for (let i = 1; i < points.length; i++) {
+          d += ` L ${points[i].x} ${points[i].y}`;
+        }
+        return d;
+      }
+      
+      let d = `M ${points[0].x} ${points[0].y}`;
+      
+      for (let i = 0; i < points.length - 1; i++) {
+        const p0 = points[Math.max(0, i - 1)];
+        const p1 = points[i];
+        const p2 = points[i + 1];
+        const p3 = points[Math.min(points.length - 1, i + 2)];
+        
+        const { cp1, cp2 } = catmullRomToBezier(p0, p1, p2, p3, 1);
+        d += ` C ${cp1.x.toFixed(2)} ${cp1.y.toFixed(2)} ${cp2.x.toFixed(2)} ${cp2.y.toFixed(2)} ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`;
+      }
+      
+      return d;
+    }, [chartWidth]);
+
     const { pathData, ghostPathData, peaks, fillPath } = React.useMemo(() => {
       const samples = rawSamplesRef.current;
       const ghostSamples = previousRepDataRef.current;
@@ -262,7 +316,14 @@ export const RepWaveform = forwardRef<RepWaveformHandle, RepWaveformProps>(
       const maxVal = Math.max(...allValues, 150);
       
       const { path: mainPath, peakPositions } = generateSmoothPath(samples, maxVal, targetPoints);
-      const { path: ghostPath } = generateSmoothPath(ghostSamples, maxVal, Math.floor(targetPoints * 0.6));
+      
+      const ghostPath = generateAlignedGhostPath(
+        ghostSamples,
+        samples,
+        currentRepStartIndex.current,
+        maxVal,
+        targetPoints
+      );
       
       let fill = "";
       if (mainPath) {
@@ -275,7 +336,7 @@ export const RepWaveform = forwardRef<RepWaveformHandle, RepWaveformProps>(
         peaks: peakPositions,
         fillPath: fill,
       };
-    }, [renderTrigger, chartWidth, targetPoints, generateSmoothPath]);
+    }, [renderTrigger, chartWidth, targetPoints, generateSmoothPath, generateAlignedGhostPath]);
 
     const animatedPulseStyle = useAnimatedStyle(() => ({
       opacity: pulseOpacity.value,

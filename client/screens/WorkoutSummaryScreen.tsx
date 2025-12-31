@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { View, StyleSheet, ScrollView, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Image } from "expo-image";
 import { Feather } from "@expo/vector-icons";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { ThemedView } from "@/components/ThemedView";
 import { ThemedText } from "@/components/ThemedText";
@@ -14,6 +15,7 @@ import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 import { EXERCISE_LABELS, Exercise } from "@/lib/repCounter";
 import { getDisplayName, getAvatarIndex, ExerciseData } from "@/lib/storage";
+import { apiRequest } from "@/lib/query-client";
 
 const AVATARS = [
   require("@assets/images/avatars/avatar-curl.png"),
@@ -61,6 +63,7 @@ export default function WorkoutSummaryScreen({ route }: Props) {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const { theme } = useTheme();
+  const queryClient = useQueryClient();
   const { workoutData } = route.params;
 
   const safeWorkoutData = workoutData || {
@@ -73,10 +76,40 @@ export default function WorkoutSummaryScreen({ route }: Props) {
 
   const [displayName, setDisplayNameState] = useState("Athlete");
   const [avatarIdx, setAvatarIdx] = useState(0);
+  const hasSavedRef = useRef(false);
+
+  const saveWorkoutMutation = useMutation({
+    mutationFn: async (data: typeof safeWorkoutData) => {
+      const totalSets = data.exercises.reduce((total, ex) => total + ex.sets.length, 0);
+      
+      const response = await apiRequest("POST", "/api/workouts", {
+        startTime: data.startTime,
+        endTime: data.endTime || Date.now(),
+        totalReps: data.totalReps,
+        totalDuration: data.totalDuration,
+        totalSets,
+        exercises: data.exercises,
+      });
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/workouts"] });
+    },
+    onError: (error) => {
+      console.error("Failed to save workout:", error);
+    },
+  });
 
   useEffect(() => {
     loadUserInfo();
   }, []);
+
+  useEffect(() => {
+    if (safeWorkoutData.totalReps > 0 && !hasSavedRef.current) {
+      hasSavedRef.current = true;
+      saveWorkoutMutation.mutate(safeWorkoutData);
+    }
+  }, [safeWorkoutData]);
 
   const loadUserInfo = async () => {
     const name = await getDisplayName();
@@ -133,6 +166,15 @@ export default function WorkoutSummaryScreen({ route }: Props) {
           <ThemedText type="body" style={{ color: theme.textSecondary }}>
             Great work, {displayName}
           </ThemedText>
+          {saveWorkoutMutation.isPending ? (
+            <ThemedText type="caption" style={{ color: theme.textTertiary, marginTop: Spacing.xs }}>
+              Saving workout...
+            </ThemedText>
+          ) : saveWorkoutMutation.isSuccess ? (
+            <ThemedText type="caption" style={{ color: theme.success, marginTop: Spacing.xs }}>
+              Workout saved
+            </ThemedText>
+          ) : null}
         </View>
 
         <View style={styles.metricsRow}>

@@ -410,7 +410,14 @@ export default function WorkoutScreen() {
                   End
                 </ThemedText>
               </Pressable>
-            ) : null}
+            ) : (
+              <Pressable
+                onPress={() => navigation.navigate("History")}
+                style={[styles.headerButton, { backgroundColor: theme.backgroundSecondary }]}
+              >
+                <Feather name="clock" size={18} color={theme.textSecondary} />
+              </Pressable>
+            )}
             <Pressable
               onPress={() => navigation.navigate("Settings")}
               style={[styles.headerButton, { backgroundColor: theme.backgroundSecondary }]}

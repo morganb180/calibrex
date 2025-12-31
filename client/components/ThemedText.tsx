@@ -1,7 +1,7 @@
 import { Text, type TextProps } from "react-native";
 
 import { useTheme } from "@/hooks/useTheme";
-import { Typography } from "@/constants/theme";
+import { Typography, Fonts } from "@/constants/theme";
 
 export type ThemedTextProps = TextProps & {
   type?: "metric" | "huge" | "h1" | "h2" | "h3" | "h4" | "body" | "small" | "caption" | "label";
@@ -42,6 +42,6 @@ export function ThemedText({
   };
 
   return (
-    <Text style={[{ color: theme.text }, getTypeStyle(), style]} {...rest} />
+    <Text style={[{ color: theme.text, fontFamily: Fonts.primary }, getTypeStyle(), style]} {...rest} />
   );
 }

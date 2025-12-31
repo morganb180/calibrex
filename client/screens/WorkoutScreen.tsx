@@ -49,6 +49,16 @@ export default function WorkoutScreen() {
   const [currentExerciseIndex, setCurrentExerciseIndex] = useState<number>(-1);
 
   const repCounterRef = useRef<ReturnType<typeof createRepCounter> | null>(null);
+  const currentExerciseIndexRef = useRef<number>(-1);
+  const workoutExercisesRef = useRef<ExerciseData[]>([]);
+
+  useEffect(() => {
+    currentExerciseIndexRef.current = currentExerciseIndex;
+  }, [currentExerciseIndex]);
+
+  useEffect(() => {
+    workoutExercisesRef.current = workoutExercises;
+  }, [workoutExercises]);
 
   useEffect(() => {
     loadSettings();
@@ -84,16 +94,17 @@ export default function WorkoutScreen() {
       setIsSetActive(false);
       const endTime = Date.now();
       const duration = setStartTime ? Math.floor((endTime - setStartTime) / 1000) : 0;
+      const exerciseIdx = currentExerciseIndexRef.current;
 
       if (hapticEnabled) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       }
 
-      if (count > 0) {
+      if (count > 0 && exerciseIdx >= 0) {
         setWorkoutExercises((prev) => {
-          if (currentExerciseIndex >= 0 && prev[currentExerciseIndex]) {
+          if (prev[exerciseIdx]) {
             const updated = prev.map((ex, idx) => {
-              if (idx === currentExerciseIndex) {
+              if (idx === exerciseIdx) {
                 return {
                   ...ex,
                   sets: [
@@ -113,7 +124,7 @@ export default function WorkoutScreen() {
       setRepCount(0);
       setSetStartTime(null);
     },
-    [hapticEnabled, setStartTime, currentExerciseIndex]
+    [hapticEnabled, setStartTime]
   );
 
   const handleExerciseChange = async (newExercise: Exercise) => {
@@ -171,6 +182,8 @@ export default function WorkoutScreen() {
       const initialExercise: ExerciseData = { exercise, sets: [] };
       setWorkoutExercises([initialExercise]);
       setCurrentExerciseIndex(0);
+      currentExerciseIndexRef.current = 0;
+      workoutExercisesRef.current = [initialExercise];
 
       repCounterRef.current = createRepCounter(
         exercise,

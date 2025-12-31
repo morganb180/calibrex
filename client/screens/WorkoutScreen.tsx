@@ -18,6 +18,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { ConnectionStatus, ConnectionState } from "@/components/ConnectionStatus";
 import { ExercisePicker } from "@/components/ExercisePicker";
+import { RepWaveform, RepWaveformHandle } from "@/components/RepWaveform";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -139,6 +140,7 @@ export default function WorkoutScreen() {
   const [elapsedTime, setElapsedTime] = useState(0);
 
   const repCounterRef = useRef<ReturnType<typeof createRepCounter> | null>(null);
+  const waveformRef = useRef<RepWaveformHandle>(null);
   const currentExerciseIndexRef = useRef<number>(-1);
   const workoutExercisesRef = useRef<ExerciseData[]>([]);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
@@ -185,11 +187,19 @@ export default function WorkoutScreen() {
   const handleRepCounted = useCallback(
     (count: number) => {
       setRepCount(count);
+      waveformRef.current?.markRepPeak();
       if (hapticEnabled) {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
       }
     },
     [hapticEnabled]
+  );
+
+  const handleGyroData = useCallback(
+    (data: { x: number; y: number; z: number }) => {
+      waveformRef.current?.pushSample(data);
+    },
+    []
   );
 
   const handleSetStart = useCallback(() => {
@@ -311,7 +321,8 @@ export default function WorkoutScreen() {
         exercise,
         handleRepCounted,
         handleSetStart,
-        handleSetEnd
+        handleSetEnd,
+        handleGyroData
       );
 
       if (device.isSimulated) {
@@ -333,6 +344,7 @@ export default function WorkoutScreen() {
 
     stopSensorSimulation();
     repCounterRef.current?.reset();
+    waveformRef.current?.reset();
 
     const endTime = Date.now();
     const totalDuration = workoutStartTime ? Math.floor((endTime - workoutStartTime) / 1000) : 0;
@@ -436,6 +448,12 @@ export default function WorkoutScreen() {
             </View>
 
             <LiveMetric value={repCount} isActive={isSetActive} />
+
+            <RepWaveform
+              ref={waveformRef}
+              isActive={isSetActive}
+              primaryAxis={repCounterRef.current?.getPrimaryAxis() || null}
+            />
 
             <View style={styles.metricsGrid}>
               <MetricCard label="TOTAL REPS" value={getTotalReps()} color={theme.primary} />

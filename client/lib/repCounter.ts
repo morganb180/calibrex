@@ -46,7 +46,8 @@ export function createRepCounter(
   exercise: Exercise,
   onRep: (count: number) => void,
   onSetStart: () => void,
-  onSetEnd: (count: number) => void
+  onSetEnd: (count: number) => void,
+  onGyroData?: (data: { x: number; y: number; z: number }) => void
 ) {
   const state: RepCounterState = {
     smoothed: { x: 0, y: 0, z: 0 },
@@ -121,6 +122,10 @@ export function createRepCounter(
       state.smoothed[axis] = SMOOTHING_ALPHA * values[axis] + (1 - SMOOTHING_ALPHA) * prev;
     }
 
+    if (onGyroData) {
+      onGyroData({ ...state.smoothed });
+    }
+
     const targetAxis = EXERCISE_AXIS[currentExercise];
     const axes: GyroAxis[] = targetAxis ? [targetAxis] : ["x", "y", "z"];
 
@@ -151,6 +156,10 @@ export function createRepCounter(
     return state.setActive;
   }
 
+  function getPrimaryAxis(): GyroAxis | null {
+    return EXERCISE_AXIS[currentExercise];
+  }
+
   return {
     processSample,
     reset,
@@ -159,5 +168,6 @@ export function createRepCounter(
     setExercise,
     getRepCount,
     isSetActive,
+    getPrimaryAxis,
   };
 }

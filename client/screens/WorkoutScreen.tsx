@@ -306,13 +306,13 @@ export default function WorkoutScreen() {
           
           {isWorkoutActive ? (
             <View style={styles.workoutStatsRow}>
-              <View style={[styles.statBadge, { backgroundColor: theme.backgroundDefault }]}>
+              <View style={[styles.statBadge, { backgroundColor: theme.backgroundDefault, borderColor: theme.border + "40" }]}>
                 <ThemedText type="small" style={{ color: theme.textSecondary }}>Sets</ThemedText>
-                <ThemedText type="body" style={{ fontWeight: "600" }}>{getTotalSets()}</ThemedText>
+                <ThemedText type="h3" style={{ color: theme.text }}>{getTotalSets()}</ThemedText>
               </View>
-              <View style={[styles.statBadge, { backgroundColor: theme.backgroundDefault }]}>
+              <View style={[styles.statBadge, { backgroundColor: theme.backgroundDefault, borderColor: theme.border + "40" }]}>
                 <ThemedText type="small" style={{ color: theme.textSecondary }}>Total Reps</ThemedText>
-                <ThemedText type="body" style={{ fontWeight: "600" }}>{getTotalReps()}</ThemedText>
+                <ThemedText type="h3" style={{ color: theme.text }}>{getTotalReps()}</ThemedText>
               </View>
             </View>
           ) : null}
@@ -410,9 +410,11 @@ const styles = StyleSheet.create({
   },
   statBadge: {
     flex: 1,
-    padding: Spacing.md,
-    borderRadius: 12,
+    padding: Spacing.lg,
+    borderRadius: 16,
     alignItems: "center",
+    borderWidth: 1,
+    gap: Spacing.xs,
   },
   readyBadge: {
     flexDirection: "row",
@@ -420,7 +422,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: Spacing.sm,
     padding: Spacing.lg,
-    borderRadius: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "transparent",
   },
   mainButton: {
     width: "100%",

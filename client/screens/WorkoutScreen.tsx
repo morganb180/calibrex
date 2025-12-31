@@ -91,15 +91,22 @@ export default function WorkoutScreen() {
 
       if (count > 0) {
         setWorkoutExercises((prev) => {
-          const updated = [...prev];
-          if (currentExerciseIndex >= 0 && updated[currentExerciseIndex]) {
-            updated[currentExerciseIndex].sets.push({
-              reps: count,
-              duration,
-              timestamp: Date.now(),
+          if (currentExerciseIndex >= 0 && prev[currentExerciseIndex]) {
+            const updated = prev.map((ex, idx) => {
+              if (idx === currentExerciseIndex) {
+                return {
+                  ...ex,
+                  sets: [
+                    ...ex.sets,
+                    { reps: count, duration, timestamp: Date.now() },
+                  ],
+                };
+              }
+              return ex;
             });
+            return updated;
           }
-          return updated;
+          return prev;
         });
       }
 
@@ -258,29 +265,33 @@ export default function WorkoutScreen() {
             />
             <ThemedText type="h3">Calibrex</ThemedText>
           </View>
-          <Pressable
-            onPress={() => navigation.navigate("Settings")}
-            style={[styles.settingsButton, { backgroundColor: theme.backgroundDefault }]}
-          >
-            <Feather name="settings" size={22} color={theme.text} />
-          </Pressable>
-        </View>
-
-        <View style={styles.statusSection}>
-          <View style={styles.statusRow}>
-            <ConnectionStatus
-              state={connectionState}
-              batteryLevel={batteryLevel}
-              onPress={connectionState === "disconnected" ? handleOpenPairingModal : undefined}
-            />
+          <View style={styles.headerRight}>
             {isWorkoutActive ? (
-              <Pressable onPress={endWorkout} style={styles.endWorkoutLink}>
+              <Pressable
+                onPress={endWorkout}
+                style={[styles.headerButton, { backgroundColor: theme.destructive + "15" }]}
+              >
+                <Feather name="square" size={18} color={theme.destructive} />
                 <ThemedText type="small" style={{ color: theme.destructive }}>
-                  End Workout
+                  End
                 </ThemedText>
               </Pressable>
             ) : null}
+            <Pressable
+              onPress={() => navigation.navigate("Settings")}
+              style={[styles.headerButton, { backgroundColor: theme.backgroundDefault }]}
+            >
+              <Feather name="settings" size={20} color={theme.text} />
+            </Pressable>
           </View>
+        </View>
+
+        <View style={styles.statusSection}>
+          <ConnectionStatus
+            state={connectionState}
+            batteryLevel={batteryLevel}
+            onPress={connectionState === "disconnected" ? handleOpenPairingModal : undefined}
+          />
         </View>
 
         <View style={styles.counterSection}>
@@ -364,29 +375,26 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: Spacing.sm,
   },
+  headerRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  headerButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.xs,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    borderRadius: 12,
+  },
   appIcon: {
     width: 32,
     height: 32,
     borderRadius: 8,
   },
-  settingsButton: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 12,
-  },
   statusSection: {
     marginTop: Spacing.xl,
-  },
-  statusRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  endWorkoutLink: {
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.md,
   },
   counterSection: {
     flex: 1,

@@ -269,6 +269,12 @@ export default function WorkoutScreen() {
     }
   };
 
+  const handleStartSet = () => {
+    if (repCounterRef.current) {
+      repCounterRef.current.startSet();
+    }
+  };
+
   const handleManualEndSet = () => {
     if (repCounterRef.current) {
       repCounterRef.current.forceEndSet();
@@ -447,18 +453,19 @@ export default function WorkoutScreen() {
               {isSetActive ? (
                 <Button
                   onPress={handleManualEndSet}
-                  variant="primary"
+                  variant="destructive"
                   style={styles.mainButton}
                 >
                   End Set
                 </Button>
               ) : (
-                <View style={[styles.readyBadge, { backgroundColor: theme.backgroundSecondary }]}>
-                  <View style={[styles.pulsingDot, { backgroundColor: theme.textTertiary }]} />
-                  <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                    Start moving to begin a set
-                  </ThemedText>
-                </View>
+                <Button
+                  onPress={handleStartSet}
+                  variant="primary"
+                  style={styles.mainButton}
+                >
+                  Start Set
+                </Button>
               )}
             </View>
           </ScrollView>
@@ -588,19 +595,6 @@ const styles = StyleSheet.create({
   },
   mainButton: {
     width: "100%",
-  },
-  readyBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: Spacing.sm,
-    padding: Spacing.lg,
-    borderRadius: BorderRadius.md,
-  },
-  pulsingDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
   },
   disconnectedContainer: {
     flex: 1,

@@ -41,7 +41,6 @@ interface RepCounterState {
 const MIN_REP_INTERVAL = 600;
 const MOTION_THRESHOLD = 100;
 const SMOOTHING_ALPHA = 0.2;
-const INACTIVITY_TIMEOUT = 5000;
 
 export function createRepCounter(
   exercise: Exercise,
@@ -62,6 +61,8 @@ export function createRepCounter(
   let currentExercise = exercise;
 
   function processAxis(axis: GyroAxis) {
+    if (!state.setActive) return;
+
     const value = state.smoothed[axis];
     if (Math.abs(value) <= MOTION_THRESHOLD) return;
 
@@ -78,11 +79,6 @@ export function createRepCounter(
         state.lastChangeTime = now;
         state.lastActivityTime = now;
 
-        if (!state.setActive) {
-          state.setActive = true;
-          onSetStart();
-        }
-
         if (state.pendingHalfRep[axis]) {
           state.repCount += 1;
           state.pendingHalfRep[axis] = false;
@@ -96,11 +92,15 @@ export function createRepCounter(
     state.lastSign[axis] = currentSign;
   }
 
-  function checkInactivity() {
-    if (!state.setActive || !state.lastActivityTime) return;
-    if (Date.now() - state.lastActivityTime > INACTIVITY_TIMEOUT) {
-      forceEndSet();
-    }
+  function startSet() {
+    if (state.setActive) return;
+    state.setActive = true;
+    state.repCount = 0;
+    state.pendingHalfRep = { x: false, y: false, z: false };
+    state.lastSign = { x: 0, y: 0, z: 0 };
+    state.lastChangeTime = null;
+    state.lastActivityTime = Date.now();
+    onSetStart();
   }
 
   function forceEndSet() {
@@ -112,6 +112,8 @@ export function createRepCounter(
   }
 
   function processSample(gyroX: number, gyroY: number, gyroZ: number) {
+    if (!state.setActive) return;
+
     const values = { x: gyroX, y: gyroY, z: gyroZ };
 
     for (const axis of ["x", "y", "z"] as GyroAxis[]) {
@@ -125,8 +127,6 @@ export function createRepCounter(
     for (const axis of axes) {
       processAxis(axis);
     }
-
-    checkInactivity();
   }
 
   function reset() {
@@ -154,6 +154,7 @@ export function createRepCounter(
   return {
     processSample,
     reset,
+    startSet,
     forceEndSet,
     setExercise,
     getRepCount,

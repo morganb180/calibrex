@@ -34,13 +34,13 @@ const getBackgroundColorForElevation = (
 ): string => {
   switch (elevation) {
     case 1:
-      return theme.backgroundDefault;
-    case 2:
       return theme.backgroundSecondary;
-    case 3:
+    case 2:
       return theme.backgroundTertiary;
+    case 3:
+      return theme.backgroundElevated;
     default:
-      return theme.backgroundRoot;
+      return theme.backgroundDefault;
   }
 };
 
@@ -81,7 +81,7 @@ export function Card({
         {
           backgroundColor: cardBackgroundColor,
           borderWidth: 1,
-          borderColor: theme.border + "40",
+          borderColor: theme.borderSubtle,
         },
         animatedStyle,
         style,
@@ -93,7 +93,7 @@ export function Card({
         </ThemedText>
       ) : null}
       {description ? (
-        <ThemedText type="small" style={styles.cardDescription}>
+        <ThemedText type="small" style={[styles.cardDescription, { color: theme.textSecondary }]}>
           {description}
         </ThemedText>
       ) : null}
@@ -104,13 +104,13 @@ export function Card({
 
 const styles = StyleSheet.create({
   card: {
-    padding: Spacing.xl,
-    borderRadius: BorderRadius.lg,
+    padding: Spacing.lg,
+    borderRadius: BorderRadius.md,
   },
   cardTitle: {
     marginBottom: Spacing.sm,
   },
   cardDescription: {
-    opacity: 0.7,
+    opacity: 0.8,
   },
 });

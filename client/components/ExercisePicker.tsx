@@ -18,7 +18,7 @@ export function ExercisePicker({
   selectedExercise,
   onSelectExercise,
 }: ExercisePickerProps) {
-  const { theme, isDark } = useTheme();
+  const { theme } = useTheme();
   const [showModal, setShowModal] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
 
@@ -35,19 +35,20 @@ export function ExercisePicker({
           onPress={() => setShowModal(true)}
           style={[
             styles.pickerButton,
-            { backgroundColor: theme.backgroundDefault, borderColor: theme.border },
+            { backgroundColor: theme.backgroundSecondary, borderColor: theme.borderSubtle },
           ]}
         >
-          <ThemedText type="body" style={{ fontWeight: "500" }}>
-            {EXERCISE_LABELS[selectedExercise]}
-          </ThemedText>
-          <Feather name="chevron-down" size={20} color={theme.textSecondary} />
-        </Pressable>
-        <Pressable
-          onPress={() => setShowInfo(true)}
-          style={[styles.infoButton, { backgroundColor: theme.backgroundDefault }]}
-        >
-          <Feather name="info" size={20} color={theme.primary} />
+          <View style={styles.pickerContent}>
+            <ThemedText type="caption" style={{ color: theme.textTertiary }}>
+              EXERCISE
+            </ThemedText>
+            <ThemedText type="h4">
+              {EXERCISE_LABELS[selectedExercise]}
+            </ThemedText>
+          </View>
+          <View style={[styles.chevronContainer, { backgroundColor: theme.backgroundTertiary }]}>
+            <Feather name="chevron-down" size={18} color={theme.textSecondary} />
+          </View>
         </Pressable>
       </View>
 
@@ -61,19 +62,30 @@ export function ExercisePicker({
           style={styles.modalOverlay}
           onPress={() => setShowModal(false)}
         >
-          <ThemedView style={styles.modalContent}>
-            <ThemedText type="h4" style={styles.modalTitle}>
-              Select Exercise
-            </ThemedText>
-            <ScrollView>
+          <View style={[styles.modalContent, { backgroundColor: theme.backgroundDefault }]}>
+            <View style={styles.modalHeader}>
+              <ThemedText type="h3">
+                Select Exercise
+              </ThemedText>
+              <Pressable
+                onPress={() => setShowInfo(true)}
+                style={[styles.infoButtonSmall, { backgroundColor: theme.backgroundSecondary }]}
+              >
+                <Feather name="info" size={16} color={theme.primary} />
+              </Pressable>
+            </View>
+            <ScrollView showsVerticalScrollIndicator={false}>
               {EXERCISES.map((exercise) => (
                 <Pressable
                   key={exercise}
                   onPress={() => handleSelect(exercise)}
                   style={[
                     styles.exerciseOption,
+                    { backgroundColor: theme.backgroundSecondary },
                     selectedExercise === exercise && {
-                      backgroundColor: theme.primary + "20",
+                      backgroundColor: theme.primaryMuted,
+                      borderColor: theme.primary,
+                      borderWidth: 1,
                     },
                   ]}
                 >
@@ -87,12 +99,12 @@ export function ExercisePicker({
                     {EXERCISE_LABELS[exercise]}
                   </ThemedText>
                   {selectedExercise === exercise ? (
-                    <Feather name="check" size={20} color={theme.primary} />
+                    <Feather name="check" size={18} color={theme.primary} />
                   ) : null}
                 </Pressable>
               ))}
             </ScrollView>
-          </ThemedView>
+          </View>
         </Pressable>
       </Modal>
 
@@ -106,22 +118,25 @@ export function ExercisePicker({
           style={styles.modalOverlay}
           onPress={() => setShowInfo(false)}
         >
-          <ThemedView style={styles.infoModalContent}>
-            <ThemedText type="h4" style={styles.modalTitle}>
-              Exercise Selection
+          <View style={[styles.infoModalContent, { backgroundColor: theme.backgroundDefault }]}>
+            <View style={[styles.infoIcon, { backgroundColor: theme.primaryMuted }]}>
+              <Feather name="cpu" size={24} color={theme.primary} />
+            </View>
+            <ThemedText type="h3" style={styles.infoTitle}>
+              Exercise Detection
             </ThemedText>
-            <ThemedText type="body" style={{ color: theme.textSecondary }}>
-              Auto mode works for any exercise by monitoring all movement axes. Select a specific exercise for more accurate rep counting.
+            <ThemedText type="body" style={{ color: theme.textSecondary, textAlign: "center" }}>
+              Auto mode works for any exercise by monitoring all movement axes. Select a specific exercise for more accurate rep counting tuned to that movement pattern.
             </ThemedText>
             <Pressable
               onPress={() => setShowInfo(false)}
               style={[styles.closeButton, { backgroundColor: theme.primary }]}
             >
-              <ThemedText type="body" style={{ color: "#FFFFFF", fontWeight: "600" }}>
+              <ThemedText type="h4" style={{ color: "#000000" }}>
                 Got it
               </ThemedText>
             </Pressable>
-          </ThemedView>
+          </View>
         </Pressable>
       </Modal>
     </View>
@@ -142,41 +157,56 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: Spacing.lg,
+    paddingLeft: Spacing.lg,
+    paddingRight: Spacing.sm,
     paddingVertical: Spacing.md,
     borderRadius: BorderRadius.md,
     borderWidth: 1,
   },
-  infoButton: {
-    width: 44,
-    height: 44,
+  pickerContent: {
+    gap: Spacing.xs,
+  },
+  chevronContainer: {
+    width: 32,
+    height: 32,
+    borderRadius: BorderRadius.xs,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: BorderRadius.md,
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.5)",
+    backgroundColor: "rgba(0, 0, 0, 0.8)",
     justifyContent: "center",
     alignItems: "center",
     padding: Spacing.xl,
   },
   modalContent: {
     width: "100%",
-    maxHeight: 400,
+    maxHeight: 450,
     borderRadius: BorderRadius.lg,
-    padding: Spacing.lg,
+    padding: Spacing.xl,
   },
-  modalTitle: {
+  modalHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: Spacing.lg,
+  },
+  infoButtonSmall: {
+    width: 32,
+    height: 32,
+    borderRadius: BorderRadius.xs,
+    alignItems: "center",
+    justifyContent: "center",
   },
   exerciseOption: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.md,
-    borderRadius: BorderRadius.sm,
+    paddingHorizontal: Spacing.lg,
+    borderRadius: BorderRadius.md,
+    marginBottom: Spacing.sm,
   },
   optionText: {
     fontWeight: "500",
@@ -184,12 +214,25 @@ const styles = StyleSheet.create({
   infoModalContent: {
     width: "100%",
     borderRadius: BorderRadius.lg,
-    padding: Spacing.xl,
+    padding: Spacing.xxl,
+    alignItems: "center",
+  },
+  infoIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: Spacing.lg,
+  },
+  infoTitle: {
+    marginBottom: Spacing.md,
   },
   closeButton: {
     marginTop: Spacing.xl,
     paddingVertical: Spacing.md,
-    borderRadius: BorderRadius.sm,
+    paddingHorizontal: Spacing.xxl,
+    borderRadius: BorderRadius.md,
     alignItems: "center",
   },
 });

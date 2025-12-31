@@ -1,20 +1,25 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { View, StyleSheet, Pressable } from "react-native";
+import { View, StyleSheet, Pressable, ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { Image } from "expo-image";
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withSequence,
+  withTiming,
+} from "react-native-reanimated";
 
 import { ThemedView } from "@/components/ThemedView";
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { ConnectionStatus, ConnectionState } from "@/components/ConnectionStatus";
-import { RepCounter } from "@/components/RepCounter";
 import { ExercisePicker } from "@/components/ExercisePicker";
 import { useTheme } from "@/hooks/useTheme";
-import { Spacing } from "@/constants/theme";
+import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 import { Exercise, createRepCounter } from "@/lib/repCounter";
 import { startSensorSimulation, stopSensorSimulation } from "@/lib/sensorSimulator";
@@ -28,6 +33,90 @@ import {
 } from "@/lib/storage";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
+
+function MetricCard({ 
+  label, 
+  value, 
+  unit,
+  color,
+  size = "medium"
+}: { 
+  label: string; 
+  value: string | number; 
+  unit?: string;
+  color?: string;
+  size?: "small" | "medium" | "large";
+}) {
+  const { theme } = useTheme();
+  
+  return (
+    <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}>
+      <ThemedText type="label" style={{ color: theme.textTertiary }}>
+        {label}
+      </ThemedText>
+      <View style={styles.metricValueRow}>
+        <ThemedText 
+          type={size === "large" ? "h1" : size === "medium" ? "h2" : "h3"} 
+          style={{ color: color || theme.text }}
+        >
+          {value}
+        </ThemedText>
+        {unit ? (
+          <ThemedText type="small" style={{ color: theme.textSecondary, marginLeft: Spacing.xs }}>
+            {unit}
+          </ThemedText>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+function LiveMetric({ 
+  value, 
+  isActive 
+}: { 
+  value: number; 
+  isActive: boolean;
+}) {
+  const { theme } = useTheme();
+  const scale = useSharedValue(1);
+  const prevValue = useRef(value);
+
+  useEffect(() => {
+    if (value !== prevValue.current && value > 0) {
+      scale.value = withSequence(
+        withSpring(1.05, { damping: 8, stiffness: 400 }),
+        withSpring(1, { damping: 12, stiffness: 200 })
+      );
+      prevValue.current = value;
+    }
+  }, [value]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  return (
+    <View style={styles.liveMetricContainer}>
+      <Animated.View style={animatedStyle}>
+        <ThemedText type="metric" style={[styles.liveMetricValue, { color: isActive ? theme.primary : theme.text }]}>
+          {value}
+        </ThemedText>
+      </Animated.View>
+      <ThemedText type="label" style={{ color: theme.textTertiary }}>
+        REPS THIS SET
+      </ThemedText>
+      {isActive ? (
+        <View style={[styles.activeIndicator, { backgroundColor: theme.successMuted }]}>
+          <View style={[styles.activeDot, { backgroundColor: theme.success }]} />
+          <ThemedText type="caption" style={{ color: theme.success }}>
+            SET IN PROGRESS
+          </ThemedText>
+        </View>
+      ) : null}
+    </View>
+  );
+}
 
 export default function WorkoutScreen() {
   const insets = useSafeAreaInsets();
@@ -47,10 +136,12 @@ export default function WorkoutScreen() {
   const [connectedDevice, setConnectedDevice] = useState<DiscoveredDevice | null>(null);
   const [workoutExercises, setWorkoutExercises] = useState<ExerciseData[]>([]);
   const [currentExerciseIndex, setCurrentExerciseIndex] = useState<number>(-1);
+  const [elapsedTime, setElapsedTime] = useState(0);
 
   const repCounterRef = useRef<ReturnType<typeof createRepCounter> | null>(null);
   const currentExerciseIndexRef = useRef<number>(-1);
   const workoutExercisesRef = useRef<ExerciseData[]>([]);
+  const timerRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
     currentExerciseIndexRef.current = currentExerciseIndex;
@@ -63,6 +154,25 @@ export default function WorkoutScreen() {
   useEffect(() => {
     loadSettings();
   }, []);
+
+  useEffect(() => {
+    if (isWorkoutActive && workoutStartTime) {
+      timerRef.current = setInterval(() => {
+        setElapsedTime(Math.floor((Date.now() - workoutStartTime) / 1000));
+      }, 1000);
+    } else {
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+      setElapsedTime(0);
+    }
+    return () => {
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+      }
+    };
+  }, [isWorkoutActive, workoutStartTime]);
 
   const loadSettings = async () => {
     const savedExercise = await getSelectedExercise();
@@ -259,33 +369,34 @@ export default function WorkoutScreen() {
     return total + repCount;
   };
 
+  const formatTime = (seconds: number) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}:${secs.toString().padStart(2, "0")}`;
+  };
+
   return (
     <ThemedView style={styles.container}>
       <View
         style={[
           styles.content,
           {
-            paddingTop: insets.top + Spacing.lg,
-            paddingBottom: insets.bottom + Spacing.xl,
+            paddingTop: insets.top + Spacing.md,
+            paddingBottom: insets.bottom + Spacing.lg,
           },
         ]}
       >
         <View style={styles.header}>
           <View style={styles.headerLeft}>
-            <Image
-              source={require("@assets/images/icon.png")}
-              style={styles.appIcon}
-              contentFit="contain"
-            />
-            <ThemedText type="h3">Calibrex</ThemedText>
+            <ThemedText type="h3" style={{ color: theme.text }}>Calibrex</ThemedText>
           </View>
           <View style={styles.headerRight}>
             {isWorkoutActive ? (
               <Pressable
                 onPress={endWorkout}
-                style={[styles.headerButton, { backgroundColor: theme.destructive + "15" }]}
+                style={[styles.headerButton, { backgroundColor: theme.destructiveMuted }]}
               >
-                <Feather name="square" size={18} color={theme.destructive} />
+                <Feather name="square" size={16} color={theme.destructive} />
                 <ThemedText type="small" style={{ color: theme.destructive }}>
                   End
                 </ThemedText>
@@ -293,72 +404,90 @@ export default function WorkoutScreen() {
             ) : null}
             <Pressable
               onPress={() => navigation.navigate("Settings")}
-              style={[styles.headerButton, { backgroundColor: theme.backgroundDefault }]}
+              style={[styles.headerButton, { backgroundColor: theme.backgroundSecondary }]}
             >
-              <Feather name="settings" size={20} color={theme.text} />
+              <Feather name="settings" size={18} color={theme.textSecondary} />
             </Pressable>
           </View>
         </View>
 
-        <View style={styles.statusSection}>
-          <ConnectionStatus
-            state={connectionState}
-            batteryLevel={batteryLevel}
-            onPress={connectionState === "disconnected" ? handleOpenPairingModal : undefined}
-          />
-        </View>
-
-        <View style={styles.counterSection}>
-          <RepCounter count={repCount} isSetActive={isSetActive} />
-        </View>
-
-        <View style={styles.controlSection}>
-          <ExercisePicker
-            selectedExercise={exercise}
-            onSelectExercise={handleExerciseChange}
-          />
-          
-          {isWorkoutActive ? (
-            <View style={styles.workoutStatsRow}>
-              <View style={[styles.statBadge, { backgroundColor: theme.backgroundDefault, borderColor: theme.border + "40" }]}>
-                <ThemedText type="small" style={{ color: theme.textSecondary }}>Sets</ThemedText>
-                <ThemedText type="h3" style={{ color: theme.text }}>{getTotalSets()}</ThemedText>
-              </View>
-              <View style={[styles.statBadge, { backgroundColor: theme.backgroundDefault, borderColor: theme.border + "40" }]}>
-                <ThemedText type="small" style={{ color: theme.textSecondary }}>Total Reps</ThemedText>
-                <ThemedText type="h3" style={{ color: theme.text }}>{getTotalReps()}</ThemedText>
-              </View>
+        {isWorkoutActive ? (
+          <ScrollView 
+            style={styles.scrollView}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+          >
+            <View style={styles.connectionRow}>
+              <ConnectionStatus
+                state={connectionState}
+                batteryLevel={batteryLevel}
+              />
             </View>
-          ) : null}
 
-          {isWorkoutActive ? (
-            isSetActive ? (
+            <LiveMetric value={repCount} isActive={isSetActive} />
+
+            <View style={styles.metricsGrid}>
+              <MetricCard label="TOTAL REPS" value={getTotalReps()} color={theme.primary} />
+              <MetricCard label="SETS" value={getTotalSets()} />
+              <MetricCard label="DURATION" value={formatTime(elapsedTime)} />
+              <MetricCard label="EXERCISES" value={workoutExercises.length} />
+            </View>
+
+            <View style={styles.controlSection}>
+              <ExercisePicker
+                selectedExercise={exercise}
+                onSelectExercise={handleExerciseChange}
+              />
+              
+              {isSetActive ? (
+                <Button
+                  onPress={handleManualEndSet}
+                  variant="primary"
+                  style={styles.mainButton}
+                >
+                  End Set
+                </Button>
+              ) : (
+                <View style={[styles.readyBadge, { backgroundColor: theme.backgroundSecondary }]}>
+                  <View style={[styles.pulsingDot, { backgroundColor: theme.textTertiary }]} />
+                  <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                    Start moving to begin a set
+                  </ThemedText>
+                </View>
+              )}
+            </View>
+          </ScrollView>
+        ) : (
+          <View style={styles.disconnectedContainer}>
+            <View style={styles.heroSection}>
+              <View style={[styles.heroIcon, { backgroundColor: theme.primaryMuted }]}>
+                <Feather name="activity" size={48} color={theme.primary} />
+              </View>
+              <ThemedText type="h2" style={styles.heroTitle}>
+                Ready to Train
+              </ThemedText>
+              <ThemedText type="body" style={{ color: theme.textSecondary, textAlign: "center" }}>
+                Connect your Calibrex sensor to start tracking your workout in real-time.
+              </ThemedText>
+            </View>
+
+            <View style={styles.controlSection}>
+              <ExercisePicker
+                selectedExercise={exercise}
+                onSelectExercise={handleExerciseChange}
+              />
+              
               <Button
-                onPress={handleManualEndSet}
+                onPress={handleOpenPairingModal}
                 variant="primary"
+                loading={connectionState === "connecting"}
                 style={styles.mainButton}
               >
-                End Set
+                {connectionState === "connecting" ? "Connecting..." : "Connect Sensor"}
               </Button>
-            ) : (
-              <View style={[styles.readyBadge, { backgroundColor: theme.backgroundDefault }]}>
-                <Feather name="activity" size={16} color={theme.textSecondary} />
-                <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                  Start moving to begin a set
-                </ThemedText>
-              </View>
-            )
-          ) : (
-            <Button
-              onPress={handleOpenPairingModal}
-              variant="primary"
-              loading={connectionState === "connecting"}
-              style={styles.mainButton}
-            >
-              {connectionState === "connecting" ? "Connecting..." : "Connect to Start"}
-            </Button>
-          )}
-        </View>
+            </View>
+          </View>
+        )}
       </View>
 
       <DevicePairingModal
@@ -383,11 +512,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    marginBottom: Spacing.lg,
   },
   headerLeft: {
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.sm,
   },
   headerRight: {
     flexDirection: "row",
@@ -400,35 +529,60 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
     paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.md,
-    borderRadius: 12,
+    borderRadius: BorderRadius.sm,
   },
-  appIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-  },
-  statusSection: {
-    marginTop: Spacing.xl,
-  },
-  counterSection: {
+  scrollView: {
     flex: 1,
-    justifyContent: "center",
+  },
+  scrollContent: {
+    paddingBottom: Spacing.xxl,
+  },
+  connectionRow: {
+    marginBottom: Spacing.lg,
+  },
+  liveMetricContainer: {
     alignItems: "center",
+    paddingVertical: Spacing.xxl,
+  },
+  liveMetricValue: {
+    lineHeight: 80,
+  },
+  activeIndicator: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.xs,
+    paddingVertical: Spacing.xs,
+    paddingHorizontal: Spacing.md,
+    borderRadius: BorderRadius.full,
+    marginTop: Spacing.lg,
+  },
+  activeDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  metricsGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: Spacing.sm,
+    marginBottom: Spacing.xl,
+  },
+  metricCard: {
+    flex: 1,
+    minWidth: "45%",
+    padding: Spacing.lg,
+    borderRadius: BorderRadius.md,
+    gap: Spacing.xs,
+  },
+  metricValueRow: {
+    flexDirection: "row",
+    alignItems: "baseline",
   },
   controlSection: {
     gap: Spacing.lg,
   },
-  workoutStatsRow: {
-    flexDirection: "row",
-    gap: Spacing.md,
-  },
-  statBadge: {
-    flex: 1,
-    padding: Spacing.lg,
-    borderRadius: 16,
-    alignItems: "center",
-    borderWidth: 1,
-    gap: Spacing.xs,
+  mainButton: {
+    width: "100%",
   },
   readyBadge: {
     flexDirection: "row",
@@ -436,11 +590,32 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: Spacing.sm,
     padding: Spacing.lg,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "transparent",
+    borderRadius: BorderRadius.md,
   },
-  mainButton: {
-    width: "100%",
+  pulsingDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  disconnectedContainer: {
+    flex: 1,
+    justifyContent: "space-between",
+  },
+  heroSection: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: Spacing.xl,
+  },
+  heroIcon: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: Spacing.xl,
+  },
+  heroTitle: {
+    marginBottom: Spacing.sm,
   },
 });

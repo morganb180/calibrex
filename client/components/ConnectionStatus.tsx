@@ -59,14 +59,14 @@ export function ConnectionStatus({ state, batteryLevel, onPress }: ConnectionSta
       case "connecting":
         return "Connecting...";
       case "connected":
-        return "Connected to Calibrex";
+        return "Calibrex Connected";
     }
   };
 
   const getStatusColor = () => {
     switch (state) {
       case "disconnected":
-        return theme.textSecondary;
+        return theme.textTertiary;
       case "connecting":
         return theme.primary;
       case "connected":
@@ -83,37 +83,29 @@ export function ConnectionStatus({ state, batteryLevel, onPress }: ConnectionSta
     }
   };
 
-  const getBatteryIcon = (): React.ComponentProps<typeof Feather>["name"] => {
-    if (!batteryLevel) return "battery";
-    if (batteryLevel > 80) return "battery";
-    if (batteryLevel > 50) return "battery";
-    if (batteryLevel > 20) return "battery";
-    return "battery";
-  };
-
   const content = (
     <>
       <View style={styles.leftContent}>
         <Animated.View style={animatedIconStyle}>
-          <Feather name={getIconName()} size={20} color={getStatusColor()} />
+          <Feather name={getIconName()} size={18} color={getStatusColor()} />
         </Animated.View>
-        <ThemedText type="body" style={[styles.statusText, { color: getStatusColor() }]}>
+        <ThemedText type="small" style={{ color: getStatusColor() }}>
           {getStatusText()}
         </ThemedText>
       </View>
       {state === "connected" && batteryLevel !== undefined ? (
-        <View style={styles.batteryContainer}>
-          <Feather name={getBatteryIcon()} size={18} color={theme.textSecondary} />
-          <ThemedText type="small" style={{ color: theme.textSecondary }}>
+        <View style={[styles.batteryContainer, { backgroundColor: theme.backgroundTertiary }]}>
+          <Feather name="battery" size={14} color={theme.textSecondary} />
+          <ThemedText type="caption" style={{ color: theme.textSecondary }}>
             {batteryLevel}%
           </ThemedText>
         </View>
-      ) : state === "disconnected" ? (
+      ) : state === "disconnected" && onPress ? (
         <View style={styles.tapHint}>
-          <ThemedText type="small" style={{ color: theme.primary }}>
+          <ThemedText type="caption" style={{ color: theme.primary }}>
             Tap to connect
           </ThemedText>
-          <Feather name="chevron-right" size={16} color={theme.primary} />
+          <Feather name="chevron-right" size={14} color={theme.primary} />
         </View>
       ) : null}
     </>
@@ -125,7 +117,11 @@ export function ConnectionStatus({ state, batteryLevel, onPress }: ConnectionSta
         onPress={onPress}
         style={({ pressed }) => [
           styles.container,
-          { backgroundColor: theme.backgroundDefault, borderColor: theme.primary, opacity: pressed ? 0.7 : 1 },
+          { 
+            backgroundColor: theme.backgroundSecondary, 
+            borderColor: theme.primary,
+            opacity: pressed ? 0.7 : 1 
+          },
         ]}
       >
         {content}
@@ -134,7 +130,7 @@ export function ConnectionStatus({ state, batteryLevel, onPress }: ConnectionSta
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}>
+    <View style={[styles.container, { backgroundColor: theme.backgroundSecondary, borderColor: theme.borderSubtle }]}>
       {content}
     </View>
   );
@@ -155,13 +151,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: Spacing.sm,
   },
-  statusText: {
-    fontWeight: "500",
-  },
   batteryContainer: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.xs,
+    paddingVertical: Spacing.xs,
+    paddingHorizontal: Spacing.sm,
+    borderRadius: BorderRadius.xs,
   },
   tapHint: {
     flexDirection: "row",

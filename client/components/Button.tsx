@@ -12,7 +12,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
 import { BorderRadius, Spacing } from "@/constants/theme";
 
-type ButtonVariant = "primary" | "secondary" | "destructive";
+type ButtonVariant = "primary" | "secondary" | "destructive" | "ghost";
 
 interface ButtonProps {
   onPress?: () => void;
@@ -52,6 +52,8 @@ export function Button({
         return theme.destructive;
       case "secondary":
         return theme.backgroundSecondary;
+      case "ghost":
+        return "transparent";
       default:
         return theme.primary;
     }
@@ -61,8 +63,12 @@ export function Button({
     switch (variant) {
       case "secondary":
         return theme.text;
+      case "ghost":
+        return theme.primary;
+      case "destructive":
+        return "#FFFFFF";
       default:
-        return theme.buttonText;
+        return "#000000";
     }
   };
 
@@ -72,7 +78,7 @@ export function Button({
 
   const handlePressIn = () => {
     if (!disabled && !loading) {
-      scale.value = withSpring(0.96, springConfig);
+      scale.value = withSpring(0.97, springConfig);
     }
   };
 
@@ -101,6 +107,8 @@ export function Button({
         {
           backgroundColor: getBackgroundColor(),
           opacity: disabled ? 0.5 : 1,
+          borderWidth: variant === "ghost" ? 1 : 0,
+          borderColor: variant === "ghost" ? theme.border : "transparent",
         },
         style,
         animatedStyle,
@@ -110,7 +118,7 @@ export function Button({
         <ActivityIndicator color={getTextColor()} />
       ) : (
         <ThemedText
-          type="body"
+          type="h4"
           style={[styles.buttonText, { color: getTextColor() }]}
         >
           {children}
@@ -123,7 +131,7 @@ export function Button({
 const styles = StyleSheet.create({
   button: {
     height: Spacing.buttonHeight,
-    borderRadius: BorderRadius.sm,
+    borderRadius: BorderRadius.md,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: Spacing.xl,

@@ -4,10 +4,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import { Image } from "expo-image";
 import * as Haptics from "expo-haptics";
+import { Feather } from "@expo/vector-icons";
 
 import { ThemedView } from "@/components/ThemedView";
 import { ThemedText } from "@/components/ThemedText";
-import { Button } from "@/components/Button";
+import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import {
@@ -29,7 +30,7 @@ const AVATARS = [
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
-  const { theme, isDark } = useTheme();
+  const { theme } = useTheme();
 
   const [displayName, setDisplayNameState] = useState("");
   const [avatarIdx, setAvatarIdx] = useState(0);
@@ -104,7 +105,7 @@ export default function SettingsScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <ScrollView
+      <KeyboardAwareScrollViewCompat
         contentContainerStyle={[
           styles.content,
           {
@@ -112,15 +113,14 @@ export default function SettingsScreen() {
             paddingBottom: insets.bottom + Spacing.xl,
           },
         ]}
-        scrollIndicatorInsets={{ bottom: insets.bottom }}
-        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
         <View style={styles.section}>
-          <ThemedText type="label" style={[styles.sectionTitle, { color: theme.textSecondary }]}>
+          <ThemedText type="label" style={[styles.sectionTitle, { color: theme.textTertiary }]}>
             PROFILE
           </ThemedText>
-          <View style={[styles.card, { backgroundColor: theme.backgroundDefault }]}>
-            <ThemedText type="body" style={styles.label}>
+          <View style={[styles.card, { backgroundColor: theme.backgroundSecondary }]}>
+            <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
               Avatar
             </ThemedText>
             <View style={styles.avatarRow}>
@@ -131,29 +131,35 @@ export default function SettingsScreen() {
                   style={[
                     styles.avatarOption,
                     {
-                      backgroundColor: theme.backgroundSecondary,
-                      borderColor: avatarIdx === index ? theme.primary : "transparent",
+                      backgroundColor: theme.backgroundTertiary,
+                      borderColor: avatarIdx === index ? theme.primary : theme.borderSubtle,
                     },
                   ]}
                 >
                   <Image source={avatar} style={styles.avatarImage} contentFit="cover" />
+                  {avatarIdx === index ? (
+                    <View style={[styles.avatarCheck, { backgroundColor: theme.primary }]}>
+                      <Feather name="check" size={12} color="#000000" />
+                    </View>
+                  ) : null}
                 </Pressable>
               ))}
             </View>
-            <View style={[styles.divider, { backgroundColor: theme.border }]} />
-            <ThemedText type="body" style={styles.label}>
+            <View style={[styles.divider, { backgroundColor: theme.borderSubtle }]} />
+            <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
               Display Name
             </ThemedText>
             <TextInput
               value={displayName}
               onChangeText={handleNameChange}
               placeholder="Enter your name"
-              placeholderTextColor={theme.textSecondary}
+              placeholderTextColor={theme.textTertiary}
               style={[
                 styles.input,
                 {
-                  backgroundColor: theme.backgroundSecondary,
+                  backgroundColor: theme.backgroundTertiary,
                   color: theme.text,
+                  borderColor: theme.borderSubtle,
                 },
               ]}
             />
@@ -161,12 +167,17 @@ export default function SettingsScreen() {
         </View>
 
         <View style={styles.section}>
-          <ThemedText type="label" style={[styles.sectionTitle, { color: theme.textSecondary }]}>
+          <ThemedText type="label" style={[styles.sectionTitle, { color: theme.textTertiary }]}>
             PREFERENCES
           </ThemedText>
-          <View style={[styles.card, { backgroundColor: theme.backgroundDefault }]}>
+          <View style={[styles.card, { backgroundColor: theme.backgroundSecondary }]}>
             <View style={styles.settingRow}>
-              <ThemedText type="body">Haptic Feedback</ThemedText>
+              <View style={styles.settingLabel}>
+                <ThemedText type="body">Haptic Feedback</ThemedText>
+                <ThemedText type="caption" style={{ color: theme.textTertiary }}>
+                  Vibrate on rep count
+                </ThemedText>
+              </View>
               <Switch
                 value={hapticEnabled}
                 onValueChange={handleHapticToggle}
@@ -178,32 +189,41 @@ export default function SettingsScreen() {
         </View>
 
         <View style={styles.section}>
-          <ThemedText type="label" style={[styles.sectionTitle, { color: theme.textSecondary }]}>
+          <ThemedText type="label" style={[styles.sectionTitle, { color: theme.textTertiary }]}>
             DATA
           </ThemedText>
-          <View style={[styles.card, { backgroundColor: theme.backgroundDefault }]}>
-            <Pressable onPress={handleResetStats} style={styles.settingRow}>
-              <ThemedText type="body" style={{ color: theme.destructive }}>
-                Reset Workout Stats
-              </ThemedText>
-            </Pressable>
-          </View>
+          <Pressable 
+            onPress={handleResetStats} 
+            style={[styles.card, { backgroundColor: theme.backgroundSecondary }]}
+          >
+            <View style={styles.settingRow}>
+              <View style={styles.settingLabel}>
+                <ThemedText type="body" style={{ color: theme.destructive }}>
+                  Reset Workout Stats
+                </ThemedText>
+                <ThemedText type="caption" style={{ color: theme.textTertiary }}>
+                  Clear all saved workout data
+                </ThemedText>
+              </View>
+              <Feather name="trash-2" size={18} color={theme.destructive} />
+            </View>
+          </Pressable>
         </View>
 
         <View style={styles.section}>
-          <ThemedText type="label" style={[styles.sectionTitle, { color: theme.textSecondary }]}>
+          <ThemedText type="label" style={[styles.sectionTitle, { color: theme.textTertiary }]}>
             ABOUT
           </ThemedText>
-          <View style={[styles.card, { backgroundColor: theme.backgroundDefault }]}>
+          <View style={[styles.card, { backgroundColor: theme.backgroundSecondary }]}>
             <View style={styles.settingRow}>
               <ThemedText type="body">Version</ThemedText>
-              <ThemedText type="body" style={{ color: theme.textSecondary }}>
+              <ThemedText type="body" style={{ color: theme.textTertiary }}>
                 1.0.0
               </ThemedText>
             </View>
           </View>
         </View>
-      </ScrollView>
+      </KeyboardAwareScrollViewCompat>
     </ThemedView>
   );
 }
@@ -228,7 +248,6 @@ const styles = StyleSheet.create({
   },
   label: {
     marginBottom: Spacing.sm,
-    fontWeight: "500",
   },
   avatarRow: {
     flexDirection: "row",
@@ -239,7 +258,7 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 36,
-    borderWidth: 3,
+    borderWidth: 2,
     overflow: "hidden",
     alignItems: "center",
     justifyContent: "center",
@@ -248,20 +267,35 @@ const styles = StyleSheet.create({
     width: "100%",
     height: "100%",
   },
+  avatarCheck: {
+    position: "absolute",
+    bottom: 0,
+    right: 0,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   divider: {
     height: 1,
     marginVertical: Spacing.lg,
   },
   input: {
-    height: 48,
+    height: 52,
     borderRadius: BorderRadius.sm,
     paddingHorizontal: Spacing.lg,
     fontSize: 16,
+    borderWidth: 1,
   },
   settingRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     minHeight: 44,
+  },
+  settingLabel: {
+    flex: 1,
+    gap: Spacing.xs,
   },
 });

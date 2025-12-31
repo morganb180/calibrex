@@ -4,7 +4,6 @@ import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 
-import { ThemedView } from "@/components/ThemedView";
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { useTheme } from "@/hooks/useTheme";
@@ -90,28 +89,32 @@ export function DevicePairingModal({
         style={({ pressed }) => [
           styles.deviceItem,
           {
-            backgroundColor: isSelected ? theme.backgroundSecondary : theme.backgroundDefault,
-            borderColor: isSelected ? theme.primary : theme.border,
+            backgroundColor: isSelected ? theme.primaryMuted : theme.backgroundSecondary,
+            borderColor: isSelected ? theme.primary : theme.borderSubtle,
             opacity: pressed ? 0.7 : 1,
           },
         ]}
       >
         <View style={styles.deviceInfo}>
           <View style={styles.deviceHeader}>
-            <Feather
-              name={item.isSimulated ? "cpu" : "bluetooth"}
-              size={20}
-              color={isSelected ? theme.primary : theme.text}
-            />
-            <ThemedText type="body" style={[styles.deviceName, isSelected && { color: theme.primary }]}>
-              {item.name}
-            </ThemedText>
+            <View style={[styles.deviceIcon, { backgroundColor: isSelected ? theme.primary : theme.backgroundTertiary }]}>
+              <Feather
+                name={item.isSimulated ? "cpu" : "bluetooth"}
+                size={16}
+                color={isSelected ? "#000000" : theme.textSecondary}
+              />
+            </View>
+            <View style={styles.deviceText}>
+              <ThemedText type="body" style={[styles.deviceName, isSelected && { color: theme.primary }]}>
+                {item.name}
+              </ThemedText>
+              {item.isSimulated ? (
+                <ThemedText type="caption" style={{ color: theme.textTertiary }}>
+                  Demo mode - no hardware required
+                </ThemedText>
+              ) : null}
+            </View>
           </View>
-          {item.isSimulated ? (
-            <ThemedText type="small" style={{ color: theme.textSecondary }}>
-              Demo mode - no hardware required
-            </ThemedText>
-          ) : null}
         </View>
         <View style={styles.signalContainer}>
           <View style={styles.signalBars}>
@@ -119,26 +122,28 @@ export function DevicePairingModal({
               style={[
                 styles.signalBar,
                 styles.signalBar1,
-                { backgroundColor: strength !== "weak" ? theme.success : theme.border },
+                { backgroundColor: strength !== "weak" ? theme.success : theme.backgroundTertiary },
               ]}
             />
             <View
               style={[
                 styles.signalBar,
                 styles.signalBar2,
-                { backgroundColor: strength === "strong" || strength === "medium" ? theme.success : theme.border },
+                { backgroundColor: strength === "strong" || strength === "medium" ? theme.success : theme.backgroundTertiary },
               ]}
             />
             <View
               style={[
                 styles.signalBar,
                 styles.signalBar3,
-                { backgroundColor: strength === "strong" ? theme.success : theme.border },
+                { backgroundColor: strength === "strong" ? theme.success : theme.backgroundTertiary },
               ]}
             />
           </View>
           {isSelected ? (
-            <Feather name="check-circle" size={20} color={theme.primary} />
+            <View style={[styles.checkContainer, { backgroundColor: theme.primary }]}>
+              <Feather name="check" size={14} color="#000000" />
+            </View>
           ) : null}
         </View>
       </Pressable>
@@ -147,41 +152,53 @@ export function DevicePairingModal({
 
   return (
     <Modal visible={visible} animationType="slide" transparent>
-      <View style={[styles.overlay, { backgroundColor: "rgba(0,0,0,0.5)" }]}>
-        <ThemedView
+      <View style={[styles.overlay, { backgroundColor: "rgba(0,0,0,0.8)" }]}>
+        <View
           style={[
             styles.modalContent,
-            { paddingBottom: insets.bottom + Spacing.lg },
+            { 
+              backgroundColor: theme.backgroundDefault,
+              paddingBottom: insets.bottom + Spacing.lg 
+            },
           ]}
         >
+          <View style={[styles.handle, { backgroundColor: theme.backgroundTertiary }]} />
+          
           <View style={styles.header}>
             <View style={styles.headerTitle}>
-              <Feather name="bluetooth" size={24} color={theme.primary} />
-              <ThemedText type="h3">Connect to Sensor</ThemedText>
+              <View style={[styles.headerIcon, { backgroundColor: theme.primaryMuted }]}>
+                <Feather name="bluetooth" size={20} color={theme.primary} />
+              </View>
+              <ThemedText type="h2">Connect Sensor</ThemedText>
             </View>
-            <Pressable onPress={onClose} style={styles.closeButton}>
-              <Feather name="x" size={24} color={theme.textSecondary} />
+            <Pressable onPress={onClose} style={[styles.closeButton, { backgroundColor: theme.backgroundSecondary }]}>
+              <Feather name="x" size={20} color={theme.textSecondary} />
             </Pressable>
           </View>
 
           <ThemedText type="body" style={[styles.instructions, { color: theme.textSecondary }]}>
-            Select your Calibrex sensor from the list below. Make sure your sensor is powered on and nearby.
+            Select your Calibrex sensor from the list below
           </ThemedText>
 
           {isScanning ? (
             <View style={styles.scanningContainer}>
               <ActivityIndicator size="large" color={theme.primary} />
-              <ThemedText type="body" style={{ color: theme.textSecondary, marginTop: Spacing.md }}>
+              <ThemedText type="body" style={{ color: theme.textSecondary, marginTop: Spacing.lg }}>
                 Scanning for devices...
               </ThemedText>
             </View>
           ) : devices.length === 0 ? (
             <View style={styles.emptyContainer}>
-              <Feather name="alert-circle" size={48} color={theme.textSecondary} />
-              <ThemedText type="body" style={{ color: theme.textSecondary, marginTop: Spacing.md, textAlign: "center" }}>
-                No devices found. Make sure your sensor is powered on.
+              <View style={[styles.emptyIcon, { backgroundColor: theme.backgroundSecondary }]}>
+                <Feather name="wifi-off" size={32} color={theme.textTertiary} />
+              </View>
+              <ThemedText type="h4" style={{ marginTop: Spacing.lg }}>
+                No Devices Found
               </ThemedText>
-              <Button onPress={startScan} variant="secondary" style={{ marginTop: Spacing.lg }}>
+              <ThemedText type="body" style={{ color: theme.textSecondary, marginTop: Spacing.sm, textAlign: "center" }}>
+                Make sure your sensor is powered on and nearby
+              </ThemedText>
+              <Button onPress={startScan} variant="secondary" style={{ marginTop: Spacing.xl }}>
                 Scan Again
               </Button>
             </View>
@@ -195,9 +212,9 @@ export function DevicePairingModal({
                 showsVerticalScrollIndicator={false}
               />
 
-              <View style={styles.bleNote}>
-                <Feather name="info" size={16} color={theme.textSecondary} />
-                <ThemedText type="small" style={{ color: theme.textSecondary, flex: 1 }}>
+              <View style={[styles.bleNote, { backgroundColor: theme.backgroundSecondary }]}>
+                <Feather name="info" size={14} color={theme.textTertiary} />
+                <ThemedText type="caption" style={{ color: theme.textTertiary, flex: 1 }}>
                   Real Bluetooth sensors require a development build. Use simulated mode to test the app.
                 </ThemedText>
               </View>
@@ -205,7 +222,7 @@ export function DevicePairingModal({
               <View style={styles.actions}>
                 <Button
                   onPress={startScan}
-                  variant="secondary"
+                  variant="ghost"
                   style={styles.scanButton}
                   disabled={isConnecting}
                 >
@@ -223,7 +240,7 @@ export function DevicePairingModal({
               </View>
             </>
           )}
-        </ThemedView>
+        </View>
       </View>
     </Modal>
   );
@@ -237,9 +254,16 @@ const styles = StyleSheet.create({
   modalContent: {
     borderTopLeftRadius: BorderRadius.xl,
     borderTopRightRadius: BorderRadius.xl,
-    paddingTop: Spacing.lg,
+    paddingTop: Spacing.sm,
     paddingHorizontal: Spacing.lg,
-    maxHeight: "80%",
+    maxHeight: "85%",
+  },
+  handle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: "center",
+    marginBottom: Spacing.lg,
   },
   header: {
     flexDirection: "row",
@@ -250,23 +274,41 @@ const styles = StyleSheet.create({
   headerTitle: {
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.sm,
+    gap: Spacing.md,
+  },
+  headerIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
   },
   closeButton: {
-    padding: Spacing.xs,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
   },
   instructions: {
-    marginBottom: Spacing.lg,
+    marginBottom: Spacing.xl,
   },
   scanningContainer: {
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: Spacing.xl * 2,
+    paddingVertical: Spacing.xxxl,
   },
   emptyContainer: {
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: Spacing.xl * 2,
+    paddingVertical: Spacing.xxl,
+  },
+  emptyIcon: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    alignItems: "center",
+    justifyContent: "center",
   },
   deviceList: {
     gap: Spacing.sm,
@@ -276,18 +318,28 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    padding: Spacing.md,
+    padding: Spacing.lg,
     borderRadius: BorderRadius.md,
-    borderWidth: 2,
+    borderWidth: 1,
   },
   deviceInfo: {
     flex: 1,
-    gap: Spacing.xs,
   },
   deviceHeader: {
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.sm,
+    gap: Spacing.md,
+  },
+  deviceIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  deviceText: {
+    flex: 1,
+    gap: Spacing.xs,
   },
   deviceName: {
     fontWeight: "600",
@@ -300,7 +352,7 @@ const styles = StyleSheet.create({
   signalBars: {
     flexDirection: "row",
     alignItems: "flex-end",
-    gap: 2,
+    gap: 3,
   },
   signalBar: {
     width: 4,
@@ -315,12 +367,20 @@ const styles = StyleSheet.create({
   signalBar3: {
     height: 14,
   },
+  checkContainer: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   bleNote: {
     flexDirection: "row",
-    alignItems: "flex-start",
+    alignItems: "center",
     gap: Spacing.sm,
     padding: Spacing.md,
     marginVertical: Spacing.md,
+    borderRadius: BorderRadius.sm,
   },
   actions: {
     flexDirection: "row",

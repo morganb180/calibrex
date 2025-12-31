@@ -29,6 +29,34 @@ function formatDuration(seconds: number): string {
   return `${mins}:${secs.toString().padStart(2, "0")}`;
 }
 
+function SummaryMetric({ 
+  label, 
+  value, 
+  icon,
+  color 
+}: { 
+  label: string; 
+  value: string | number; 
+  icon: React.ComponentProps<typeof Feather>["name"];
+  color: string;
+}) {
+  const { theme } = useTheme();
+  
+  return (
+    <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}>
+      <View style={[styles.metricIcon, { backgroundColor: color + "20" }]}>
+        <Feather name={icon} size={20} color={color} />
+      </View>
+      <ThemedText type="h2" style={{ color: theme.text }}>
+        {value}
+      </ThemedText>
+      <ThemedText type="caption" style={{ color: theme.textTertiary }}>
+        {label}
+      </ThemedText>
+    </View>
+  );
+}
+
 export default function WorkoutSummaryScreen({ route }: Props) {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
@@ -89,98 +117,86 @@ export default function WorkoutSummaryScreen({ route }: Props) {
             paddingBottom: insets.bottom + Spacing.xl,
           },
         ]}
-        scrollIndicatorInsets={{ bottom: insets.bottom }}
+        showsVerticalScrollIndicator={false}
       >
         <View style={styles.headerSection}>
-          <View style={[styles.avatarContainer, { backgroundColor: theme.backgroundSecondary }]}>
-            <Image source={AVATARS[avatarIdx]} style={styles.avatar} contentFit="cover" />
+          <View style={[styles.checkmarkContainer, { backgroundColor: theme.successMuted }]}>
+            <Feather name="check" size={32} color={theme.success} />
           </View>
-          <ThemedText type="h2" style={styles.greeting}>
-            Great work, {displayName}!
+          <ThemedText type="h1" style={styles.greeting}>
+            Workout Complete
           </ThemedText>
           <ThemedText type="body" style={{ color: theme.textSecondary }}>
-            Workout Complete
+            Great work, {displayName}
           </ThemedText>
         </View>
 
-        <View style={styles.statsGrid}>
-          <View style={[styles.statCard, { backgroundColor: theme.backgroundDefault }]}>
-            <View style={[styles.statIconContainer, { backgroundColor: theme.success + "20" }]}>
-              <Feather name="repeat" size={24} color={theme.success} />
-            </View>
-            <ThemedText type="h1" style={styles.statNumber}>
-              {safeWorkoutData.totalReps}
-            </ThemedText>
-            <ThemedText type="small" style={{ color: theme.textSecondary }}>
-              Total Reps
-            </ThemedText>
-          </View>
+        <View style={styles.metricsRow}>
+          <SummaryMetric 
+            label="TOTAL REPS" 
+            value={safeWorkoutData.totalReps} 
+            icon="repeat"
+            color={theme.primary}
+          />
+          <SummaryMetric 
+            label="DURATION" 
+            value={formatDuration(safeWorkoutData.totalDuration)} 
+            icon="clock"
+            color={theme.success}
+          />
+        </View>
 
-          <View style={[styles.statCard, { backgroundColor: theme.backgroundDefault }]}>
-            <View style={[styles.statIconContainer, { backgroundColor: theme.primary + "20" }]}>
-              <Feather name="clock" size={24} color={theme.primary} />
-            </View>
-            <ThemedText type="h1" style={styles.statNumber}>
-              {formatDuration(safeWorkoutData.totalDuration)}
-            </ThemedText>
-            <ThemedText type="small" style={{ color: theme.textSecondary }}>
-              Duration
-            </ThemedText>
-          </View>
-
-          <View style={[styles.statCard, { backgroundColor: theme.backgroundDefault }]}>
-            <View style={[styles.statIconContainer, { backgroundColor: theme.primary + "20" }]}>
-              <Feather name="layers" size={24} color={theme.primary} />
-            </View>
-            <ThemedText type="h1" style={styles.statNumber}>
-              {getTotalSets()}
-            </ThemedText>
-            <ThemedText type="small" style={{ color: theme.textSecondary }}>
-              Total Sets
-            </ThemedText>
-          </View>
-
-          <View style={[styles.statCard, { backgroundColor: theme.backgroundDefault }]}>
-            <View style={[styles.statIconContainer, { backgroundColor: theme.success + "20" }]}>
-              <Feather name="target" size={24} color={theme.success} />
-            </View>
-            <ThemedText type="h1" style={styles.statNumber}>
-              {exercisesWithSets.length}
-            </ThemedText>
-            <ThemedText type="small" style={{ color: theme.textSecondary }}>
-              Exercises
-            </ThemedText>
-          </View>
+        <View style={styles.metricsRow}>
+          <SummaryMetric 
+            label="SETS" 
+            value={getTotalSets()} 
+            icon="layers"
+            color={theme.accent}
+          />
+          <SummaryMetric 
+            label="EXERCISES" 
+            value={exercisesWithSets.length} 
+            icon="target"
+            color={theme.warning}
+          />
         </View>
 
         {exercisesWithSets.length > 0 ? (
           <View style={styles.exercisesSection}>
-            <ThemedText type="h4" style={styles.sectionTitle}>
-              Exercise Breakdown
+            <ThemedText type="label" style={{ color: theme.textTertiary, marginBottom: Spacing.md }}>
+              BREAKDOWN BY EXERCISE
             </ThemedText>
             {exercisesWithSets.map((exerciseData, idx) => (
               <View
                 key={idx}
-                style={[styles.exerciseCard, { backgroundColor: theme.backgroundDefault }]}
+                style={[styles.exerciseCard, { backgroundColor: theme.backgroundSecondary }]}
               >
                 <View style={styles.exerciseHeader}>
-                  <ThemedText type="body" style={{ fontWeight: "600" }}>
+                  <ThemedText type="h4">
                     {EXERCISE_LABELS[exerciseData.exercise as Exercise] || exerciseData.exercise}
                   </ThemedText>
-                  <ThemedText type="body" style={{ color: theme.primary, fontWeight: "600" }}>
-                    {getExerciseReps(exerciseData)} reps
-                  </ThemedText>
+                  <View style={[styles.repsBadge, { backgroundColor: theme.primaryMuted }]}>
+                    <ThemedText type="small" style={{ color: theme.primary, fontWeight: "600" }}>
+                      {getExerciseReps(exerciseData)} reps
+                    </ThemedText>
+                  </View>
                 </View>
                 <View style={styles.setsContainer}>
                   {exerciseData.sets.map((set, setIdx) => (
-                    <View key={setIdx} style={styles.setRow}>
-                      <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                        Set {setIdx + 1}
-                      </ThemedText>
-                      <ThemedText type="small">
+                    <View 
+                      key={setIdx} 
+                      style={[styles.setRow, { borderTopColor: theme.borderSubtle }]}
+                    >
+                      <View style={styles.setLabel}>
+                        <View style={[styles.setDot, { backgroundColor: theme.primary }]} />
+                        <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                          Set {setIdx + 1}
+                        </ThemedText>
+                      </View>
+                      <ThemedText type="body" style={{ fontWeight: "500" }}>
                         {set.reps} reps
                       </ThemedText>
-                      <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                      <ThemedText type="small" style={{ color: theme.textTertiary }}>
                         {formatDuration(set.duration)}
                       </ThemedText>
                     </View>
@@ -212,69 +228,78 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: Spacing.xxl,
   },
-  avatarContainer: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    overflow: "hidden",
+  checkmarkContainer: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    alignItems: "center",
+    justifyContent: "center",
     marginBottom: Spacing.lg,
-  },
-  avatar: {
-    width: "100%",
-    height: "100%",
   },
   greeting: {
     marginBottom: Spacing.xs,
     textAlign: "center",
   },
-  statsGrid: {
+  metricsRow: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    gap: Spacing.md,
-    marginBottom: Spacing.xxl,
+    gap: Spacing.sm,
+    marginBottom: Spacing.sm,
   },
-  statCard: {
-    width: "47%",
+  metricCard: {
+    flex: 1,
     padding: Spacing.lg,
     borderRadius: BorderRadius.md,
     alignItems: "center",
+    gap: Spacing.xs,
   },
-  statIconContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+  metricIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: Spacing.sm,
-  },
-  statNumber: {
     marginBottom: Spacing.xs,
   },
   exercisesSection: {
-    marginBottom: Spacing.xxl,
-  },
-  sectionTitle: {
-    marginBottom: Spacing.md,
+    marginTop: Spacing.xl,
+    marginBottom: Spacing.xl,
   },
   exerciseCard: {
-    padding: Spacing.md,
     borderRadius: BorderRadius.md,
-    marginBottom: Spacing.sm,
+    marginBottom: Spacing.md,
+    overflow: "hidden",
   },
   exerciseHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: Spacing.sm,
+    padding: Spacing.lg,
+  },
+  repsBadge: {
+    paddingVertical: Spacing.xs,
+    paddingHorizontal: Spacing.md,
+    borderRadius: BorderRadius.full,
   },
   setsContainer: {
-    gap: Spacing.xs,
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.md,
   },
   setRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingVertical: Spacing.xs,
+    paddingVertical: Spacing.sm,
+    borderTopWidth: 1,
+  },
+  setLabel: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  setDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   actionSection: {
     gap: Spacing.md,

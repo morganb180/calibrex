@@ -4,18 +4,12 @@ import { useScreenOptions } from "@/hooks/useScreenOptions";
 import WorkoutScreen from "@/screens/WorkoutScreen";
 import SettingsScreen from "@/screens/SettingsScreen";
 import WorkoutSummaryScreen from "@/screens/WorkoutSummaryScreen";
-
-export type WorkoutSummaryData = {
-  totalReps: number;
-  setNumber: number;
-  duration: number;
-  exerciseName: string;
-};
+import { WorkoutData } from "@/lib/storage";
 
 export type RootStackParamList = {
   Workout: undefined;
   Settings: undefined;
-  WorkoutSummary: WorkoutSummaryData;
+  WorkoutSummary: { workoutData: WorkoutData };
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -43,7 +37,7 @@ export default function RootStackNavigator() {
         component={WorkoutSummaryScreen}
         options={{
           presentation: "modal",
-          headerTitle: "Set Complete",
+          headerTitle: "Workout Complete",
         }}
       />
     </Stack.Navigator>

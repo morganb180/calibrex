@@ -13,7 +13,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 import { EXERCISE_LABELS, Exercise } from "@/lib/repCounter";
-import { getDisplayName, getAvatarIndex } from "@/lib/storage";
+import { getDisplayName, getAvatarIndex, ExerciseData } from "@/lib/storage";
 
 const AVATARS = [
   require("@assets/images/avatars/avatar-curl.png"),
@@ -33,7 +33,7 @@ export default function WorkoutSummaryScreen({ route }: Props) {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const { theme } = useTheme();
-  const { totalReps, setNumber, duration, exerciseName } = route.params;
+  const { workoutData } = route.params;
 
   const [displayName, setDisplayNameState] = useState("Athlete");
   const [avatarIdx, setAvatarIdx] = useState(0);
@@ -61,9 +61,15 @@ export default function WorkoutSummaryScreen({ route }: Props) {
     });
   }, [navigation, theme.primary]);
 
-  const handleNewSet = () => {
-    navigation.goBack();
+  const getTotalSets = () => {
+    return workoutData.exercises.reduce((total, ex) => total + ex.sets.length, 0);
   };
+
+  const getExerciseReps = (exerciseData: ExerciseData) => {
+    return exerciseData.sets.reduce((total, set) => total + set.reps, 0);
+  };
+
+  const exercisesWithSets = workoutData.exercises.filter((ex) => ex.sets.length > 0);
 
   return (
     <ThemedView style={styles.container}>
@@ -85,7 +91,7 @@ export default function WorkoutSummaryScreen({ route }: Props) {
             Great work, {displayName}!
           </ThemedText>
           <ThemedText type="body" style={{ color: theme.textSecondary }}>
-            {EXERCISE_LABELS[exerciseName as Exercise] || exerciseName}
+            Workout Complete
           </ThemedText>
         </View>
 
@@ -95,7 +101,7 @@ export default function WorkoutSummaryScreen({ route }: Props) {
               <Feather name="repeat" size={24} color={theme.success} />
             </View>
             <ThemedText type="h1" style={styles.statNumber}>
-              {totalReps}
+              {workoutData.totalReps}
             </ThemedText>
             <ThemedText type="small" style={{ color: theme.textSecondary }}>
               Total Reps
@@ -107,7 +113,7 @@ export default function WorkoutSummaryScreen({ route }: Props) {
               <Feather name="clock" size={24} color={theme.primary} />
             </View>
             <ThemedText type="h1" style={styles.statNumber}>
-              {formatDuration(duration)}
+              {formatDuration(workoutData.totalDuration)}
             </ThemedText>
             <ThemedText type="small" style={{ color: theme.textSecondary }}>
               Duration
@@ -116,38 +122,69 @@ export default function WorkoutSummaryScreen({ route }: Props) {
 
           <View style={[styles.statCard, { backgroundColor: theme.backgroundDefault }]}>
             <View style={[styles.statIconContainer, { backgroundColor: theme.primary + "20" }]}>
-              <Feather name="activity" size={24} color={theme.primary} />
+              <Feather name="layers" size={24} color={theme.primary} />
             </View>
             <ThemedText type="h1" style={styles.statNumber}>
-              --
+              {getTotalSets()}
             </ThemedText>
             <ThemedText type="small" style={{ color: theme.textSecondary }}>
-              Avg Tempo
+              Total Sets
             </ThemedText>
           </View>
 
           <View style={[styles.statCard, { backgroundColor: theme.backgroundDefault }]}>
             <View style={[styles.statIconContainer, { backgroundColor: theme.success + "20" }]}>
-              <Feather name="hash" size={24} color={theme.success} />
+              <Feather name="target" size={24} color={theme.success} />
             </View>
             <ThemedText type="h1" style={styles.statNumber}>
-              {setNumber}
+              {exercisesWithSets.length}
             </ThemedText>
             <ThemedText type="small" style={{ color: theme.textSecondary }}>
-              Set Number
+              Exercises
             </ThemedText>
           </View>
         </View>
 
+        {exercisesWithSets.length > 0 ? (
+          <View style={styles.exercisesSection}>
+            <ThemedText type="h4" style={styles.sectionTitle}>
+              Exercise Breakdown
+            </ThemedText>
+            {exercisesWithSets.map((exerciseData, idx) => (
+              <View
+                key={idx}
+                style={[styles.exerciseCard, { backgroundColor: theme.backgroundDefault }]}
+              >
+                <View style={styles.exerciseHeader}>
+                  <ThemedText type="body" style={{ fontWeight: "600" }}>
+                    {EXERCISE_LABELS[exerciseData.exercise as Exercise] || exerciseData.exercise}
+                  </ThemedText>
+                  <ThemedText type="body" style={{ color: theme.primary, fontWeight: "600" }}>
+                    {getExerciseReps(exerciseData)} reps
+                  </ThemedText>
+                </View>
+                <View style={styles.setsContainer}>
+                  {exerciseData.sets.map((set, setIdx) => (
+                    <View key={setIdx} style={styles.setRow}>
+                      <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                        Set {setIdx + 1}
+                      </ThemedText>
+                      <ThemedText type="small">
+                        {set.reps} reps
+                      </ThemedText>
+                      <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                        {formatDuration(set.duration)}
+                      </ThemedText>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            ))}
+          </View>
+        ) : null}
+
         <View style={styles.actionSection}>
-          <Button onPress={handleNewSet} style={styles.primaryButton}>
-            Start New Set
-          </Button>
-          <Button
-            onPress={() => navigation.goBack()}
-            variant="secondary"
-            style={styles.secondaryButton}
-          >
+          <Button onPress={() => navigation.goBack()} style={styles.primaryButton}>
             Done
           </Button>
         </View>
@@ -205,13 +242,36 @@ const styles = StyleSheet.create({
   statNumber: {
     marginBottom: Spacing.xs,
   },
+  exercisesSection: {
+    marginBottom: Spacing.xxl,
+  },
+  sectionTitle: {
+    marginBottom: Spacing.md,
+  },
+  exerciseCard: {
+    padding: Spacing.md,
+    borderRadius: BorderRadius.md,
+    marginBottom: Spacing.sm,
+  },
+  exerciseHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: Spacing.sm,
+  },
+  setsContainer: {
+    gap: Spacing.xs,
+  },
+  setRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: Spacing.xs,
+  },
   actionSection: {
     gap: Spacing.md,
   },
   primaryButton: {
-    width: "100%",
-  },
-  secondaryButton: {
     width: "100%",
   },
 });

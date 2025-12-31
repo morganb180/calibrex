@@ -9,6 +9,25 @@ const KEYS = {
   SET_COUNT: "calibrex_set_count",
 };
 
+export interface SetData {
+  reps: number;
+  duration: number;
+  timestamp: number;
+}
+
+export interface ExerciseData {
+  exercise: Exercise;
+  sets: SetData[];
+}
+
+export interface WorkoutData {
+  startTime: number;
+  endTime?: number;
+  exercises: ExerciseData[];
+  totalReps: number;
+  totalDuration: number;
+}
+
 export async function getDisplayName(): Promise<string> {
   try {
     const value = await AsyncStorage.getItem(KEYS.DISPLAY_NAME);

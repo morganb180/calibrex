@@ -17,14 +17,14 @@ import { useTheme } from "@/hooks/useTheme";
 import { Spacing } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 import { Exercise, createRepCounter } from "@/lib/repCounter";
-import { startSensorSimulation, stopSensorSimulation, isSensorSimulating } from "@/lib/sensorSimulator";
+import { startSensorSimulation, stopSensorSimulation } from "@/lib/sensorSimulator";
 import { DevicePairingModal, DiscoveredDevice } from "@/components/DevicePairingModal";
 import {
   getSelectedExercise,
   setSelectedExercise,
   getHapticEnabled,
-  incrementSetCount,
-  getSetCount,
+  ExerciseData,
+  WorkoutData,
 } from "@/lib/storage";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
@@ -41,10 +41,12 @@ export default function WorkoutScreen() {
   const [exercise, setExercise] = useState<Exercise>("auto");
   const [isWorkoutActive, setIsWorkoutActive] = useState(false);
   const [hapticEnabled, setHapticEnabledState] = useState(true);
-  const [setNumber, setSetNumber] = useState(0);
-  const [startTime, setStartTime] = useState<number | null>(null);
+  const [setStartTime, setSetStartTime] = useState<number | null>(null);
+  const [workoutStartTime, setWorkoutStartTime] = useState<number | null>(null);
   const [isPairingModalVisible, setIsPairingModalVisible] = useState(false);
   const [connectedDevice, setConnectedDevice] = useState<DiscoveredDevice | null>(null);
+  const [workoutExercises, setWorkoutExercises] = useState<ExerciseData[]>([]);
+  const [currentExerciseIndex, setCurrentExerciseIndex] = useState<number>(-1);
 
   const repCounterRef = useRef<ReturnType<typeof createRepCounter> | null>(null);
 
@@ -55,10 +57,8 @@ export default function WorkoutScreen() {
   const loadSettings = async () => {
     const savedExercise = await getSelectedExercise();
     const haptic = await getHapticEnabled();
-    const sets = await getSetCount();
     setExercise(savedExercise);
     setHapticEnabledState(haptic);
-    setSetNumber(sets);
   };
 
   const handleRepCounted = useCallback(
@@ -73,39 +73,65 @@ export default function WorkoutScreen() {
 
   const handleSetStart = useCallback(() => {
     setIsSetActive(true);
-    setStartTime(Date.now());
+    setSetStartTime(Date.now());
     if (hapticEnabled) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     }
   }, [hapticEnabled]);
 
   const handleSetEnd = useCallback(
-    async (count: number) => {
+    (count: number) => {
       setIsSetActive(false);
       const endTime = Date.now();
-      const duration = startTime ? Math.floor((endTime - startTime) / 1000) : 0;
-      const newSetNumber = await incrementSetCount();
-      setSetNumber(newSetNumber);
+      const duration = setStartTime ? Math.floor((endTime - setStartTime) / 1000) : 0;
 
       if (hapticEnabled) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       }
 
-      navigation.navigate("WorkoutSummary", {
-        totalReps: count,
-        setNumber: newSetNumber,
-        duration,
-        exerciseName: exercise,
+      setWorkoutExercises((prev) => {
+        const updated = [...prev];
+        if (currentExerciseIndex >= 0 && updated[currentExerciseIndex]) {
+          updated[currentExerciseIndex].sets.push({
+            reps: count,
+            duration,
+            timestamp: Date.now(),
+          });
+        }
+        return updated;
       });
+
+      setRepCount(0);
+      setSetStartTime(null);
     },
-    [hapticEnabled, startTime, exercise, navigation]
+    [hapticEnabled, setStartTime, currentExerciseIndex]
   );
 
+  const findOrCreateExerciseIndex = useCallback((targetExercise: Exercise) => {
+    const existingIndex = workoutExercises.findIndex((e) => e.exercise === targetExercise);
+    if (existingIndex >= 0) {
+      return existingIndex;
+    }
+    const newExercise: ExerciseData = { exercise: targetExercise, sets: [] };
+    setWorkoutExercises((prev) => [...prev, newExercise]);
+    return workoutExercises.length;
+  }, [workoutExercises]);
+
   const handleExerciseChange = async (newExercise: Exercise) => {
+    if (isSetActive && repCounterRef.current) {
+      repCounterRef.current.forceEndSet();
+    }
+
     setExercise(newExercise);
     await setSelectedExercise(newExercise);
+    
     if (repCounterRef.current) {
       repCounterRef.current.setExercise(newExercise);
+    }
+
+    if (isWorkoutActive) {
+      const idx = findOrCreateExerciseIndex(newExercise);
+      setCurrentExerciseIndex(idx);
     }
   };
 
@@ -126,7 +152,12 @@ export default function WorkoutScreen() {
       setConnectedDevice(device);
       setBatteryLevel(device.isSimulated ? 87 : Math.floor(Math.random() * 40) + 60);
       setIsWorkoutActive(true);
+      setWorkoutStartTime(Date.now());
       setRepCount(0);
+      
+      const initialExercise: ExerciseData = { exercise, sets: [] };
+      setWorkoutExercises([initialExercise]);
+      setCurrentExerciseIndex(0);
 
       repCounterRef.current = createRepCounter(
         exercise,
@@ -147,31 +178,58 @@ export default function WorkoutScreen() {
     }, 1500);
   };
 
-  const stopWorkout = () => {
+  const endWorkout = () => {
+    if (isSetActive && repCounterRef.current) {
+      repCounterRef.current.forceEndSet();
+    }
+
     stopSensorSimulation();
-    repCounterRef.current?.forceEndSet();
     repCounterRef.current?.reset();
+
+    const endTime = Date.now();
+    const totalDuration = workoutStartTime ? Math.floor((endTime - workoutStartTime) / 1000) : 0;
+    
+    let totalReps = 0;
+    workoutExercises.forEach((ex) => {
+      ex.sets.forEach((set) => {
+        totalReps += set.reps;
+      });
+    });
+
+    const workoutData: WorkoutData = {
+      startTime: workoutStartTime || endTime,
+      endTime,
+      exercises: workoutExercises,
+      totalReps,
+      totalDuration,
+    };
+
     setIsWorkoutActive(false);
     setConnectionState("disconnected");
     setConnectedDevice(null);
     setBatteryLevel(undefined);
     setRepCount(0);
     setIsSetActive(false);
-    setStartTime(null);
+    setSetStartTime(null);
+    setWorkoutStartTime(null);
+    setWorkoutExercises([]);
+    setCurrentExerciseIndex(-1);
+
+    navigation.navigate("WorkoutSummary", { workoutData });
   };
 
-  const getButtonText = () => {
-    if (connectionState === "connecting") return "Connecting...";
-    if (isWorkoutActive) return "Stop Workout";
-    return "Connect to Start";
+  const getTotalSets = () => {
+    return workoutExercises.reduce((total, ex) => total + ex.sets.length, 0);
   };
 
-  const handleButtonPress = () => {
-    if (isWorkoutActive) {
-      stopWorkout();
-    } else {
-      handleOpenPairingModal();
-    }
+  const getTotalReps = () => {
+    let total = 0;
+    workoutExercises.forEach((ex) => {
+      ex.sets.forEach((set) => {
+        total += set.reps;
+      });
+    });
+    return total + repCount;
   };
 
   return (
@@ -219,14 +277,38 @@ export default function WorkoutScreen() {
             selectedExercise={exercise}
             onSelectExercise={handleExerciseChange}
           />
-          <Button
-            onPress={handleButtonPress}
-            variant={isWorkoutActive ? "destructive" : "primary"}
-            loading={connectionState === "connecting"}
-            style={styles.mainButton}
-          >
-            {getButtonText()}
-          </Button>
+          
+          {isWorkoutActive ? (
+            <View style={styles.workoutStatsRow}>
+              <View style={[styles.statBadge, { backgroundColor: theme.backgroundDefault }]}>
+                <ThemedText type="small" style={{ color: theme.textSecondary }}>Sets</ThemedText>
+                <ThemedText type="body" style={{ fontWeight: "600" }}>{getTotalSets()}</ThemedText>
+              </View>
+              <View style={[styles.statBadge, { backgroundColor: theme.backgroundDefault }]}>
+                <ThemedText type="small" style={{ color: theme.textSecondary }}>Total Reps</ThemedText>
+                <ThemedText type="body" style={{ fontWeight: "600" }}>{getTotalReps()}</ThemedText>
+              </View>
+            </View>
+          ) : null}
+
+          {isWorkoutActive ? (
+            <Button
+              onPress={endWorkout}
+              variant="destructive"
+              style={styles.mainButton}
+            >
+              End Workout
+            </Button>
+          ) : (
+            <Button
+              onPress={handleOpenPairingModal}
+              variant="primary"
+              loading={connectionState === "connecting"}
+              style={styles.mainButton}
+            >
+              {connectionState === "connecting" ? "Connecting..." : "Connect to Start"}
+            </Button>
+          )}
         </View>
       </View>
 
@@ -280,6 +362,16 @@ const styles = StyleSheet.create({
   },
   controlSection: {
     gap: Spacing.lg,
+  },
+  workoutStatsRow: {
+    flexDirection: "row",
+    gap: Spacing.md,
+  },
+  statBadge: {
+    flex: 1,
+    padding: Spacing.md,
+    borderRadius: 12,
+    alignItems: "center",
   },
   mainButton: {
     width: "100%",

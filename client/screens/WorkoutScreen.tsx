@@ -267,11 +267,20 @@ export default function WorkoutScreen() {
         </View>
 
         <View style={styles.statusSection}>
-          <ConnectionStatus
-            state={connectionState}
-            batteryLevel={batteryLevel}
-            onPress={connectionState === "disconnected" ? handleOpenPairingModal : undefined}
-          />
+          <View style={styles.statusRow}>
+            <ConnectionStatus
+              state={connectionState}
+              batteryLevel={batteryLevel}
+              onPress={connectionState === "disconnected" ? handleOpenPairingModal : undefined}
+            />
+            {isWorkoutActive ? (
+              <Pressable onPress={endWorkout} style={styles.endWorkoutLink}>
+                <ThemedText type="small" style={{ color: theme.destructive }}>
+                  End Workout
+                </ThemedText>
+              </Pressable>
+            ) : null}
+          </View>
         </View>
 
         <View style={styles.counterSection}>
@@ -298,24 +307,22 @@ export default function WorkoutScreen() {
           ) : null}
 
           {isWorkoutActive ? (
-            <View style={styles.buttonRow}>
-              {isSetActive ? (
-                <Button
-                  onPress={handleManualEndSet}
-                  variant="secondary"
-                  style={styles.flexButton}
-                >
-                  End Set
-                </Button>
-              ) : null}
+            isSetActive ? (
               <Button
-                onPress={endWorkout}
-                variant="destructive"
-                style={isSetActive ? styles.flexButton : styles.mainButton}
+                onPress={handleManualEndSet}
+                variant="primary"
+                style={styles.mainButton}
               >
-                End Workout
+                End Set
               </Button>
-            </View>
+            ) : (
+              <View style={[styles.readyBadge, { backgroundColor: theme.backgroundDefault }]}>
+                <Feather name="activity" size={16} color={theme.textSecondary} />
+                <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                  Start moving to begin a set
+                </ThemedText>
+              </View>
+            )
           ) : (
             <Button
               onPress={handleOpenPairingModal}
@@ -372,6 +379,15 @@ const styles = StyleSheet.create({
   statusSection: {
     marginTop: Spacing.xl,
   },
+  statusRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  endWorkoutLink: {
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+  },
   counterSection: {
     flex: 1,
     justifyContent: "center",
@@ -390,12 +406,13 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: "center",
   },
-  buttonRow: {
+  readyBadge: {
     flexDirection: "row",
-    gap: Spacing.md,
-  },
-  flexButton: {
-    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: Spacing.sm,
+    padding: Spacing.lg,
+    borderRadius: 12,
   },
   mainButton: {
     width: "100%",

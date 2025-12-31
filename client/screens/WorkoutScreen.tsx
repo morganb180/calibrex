@@ -84,6 +84,7 @@ export default function WorkoutScreen() {
   const handleSetStart = useCallback(() => {
     setIsSetActive(true);
     setSetStartTime(Date.now());
+    setRepCount(0);
     if (hapticEnabled) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     }

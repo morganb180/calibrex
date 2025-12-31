@@ -105,6 +105,10 @@ export default function WorkoutSummaryScreen({ route }: Props) {
     return exerciseData.sets.reduce((total, set) => total + set.reps, 0);
   };
 
+  const getExerciseDuration = (exerciseData: ExerciseData) => {
+    return exerciseData.sets.reduce((total, set) => total + set.duration, 0);
+  };
+
   const exercisesWithSets = safeWorkoutData.exercises.filter((ex) => ex.sets.length > 0);
 
   return (
@@ -172,9 +176,14 @@ export default function WorkoutSummaryScreen({ route }: Props) {
                 style={[styles.exerciseCard, { backgroundColor: theme.backgroundSecondary }]}
               >
                 <View style={styles.exerciseHeader}>
-                  <ThemedText type="h4">
-                    {EXERCISE_LABELS[exerciseData.exercise as Exercise] || exerciseData.exercise}
-                  </ThemedText>
+                  <View style={{ flex: 1 }}>
+                    <ThemedText type="h4">
+                      {EXERCISE_LABELS[exerciseData.exercise as Exercise] || exerciseData.exercise}
+                    </ThemedText>
+                    <ThemedText type="small" style={{ color: theme.textTertiary, marginTop: 2 }}>
+                      {formatDuration(getExerciseDuration(exerciseData))} total
+                    </ThemedText>
+                  </View>
                   <View style={[styles.repsBadge, { backgroundColor: theme.primaryMuted }]}>
                     <ThemedText type="small" style={{ color: theme.primary, fontWeight: "600" }}>
                       {getExerciseReps(exerciseData)} reps

@@ -134,8 +134,8 @@ function WorkoutCard({ workout }: { workout: WorkoutFromAPI }) {
           </View>
           
           <View style={styles.statItem}>
-            <View style={[styles.statIcon, { backgroundColor: theme.secondary + "20" }]}>
-              <Feather name="layers" size={14} color={theme.secondary} />
+            <View style={[styles.statIcon, { backgroundColor: theme.accent + "20" }]}>
+              <Feather name="layers" size={14} color={theme.accent} />
             </View>
             <View>
               <ThemedText type="h4" style={{ color: theme.text }}>
@@ -192,8 +192,8 @@ export default function HistoryScreen() {
         </View>
       ) : error ? (
         <View style={styles.errorContainer}>
-          <Feather name="alert-circle" size={24} color={theme.error} />
-          <ThemedText type="body" style={{ color: theme.error, marginTop: Spacing.sm }}>
+          <Feather name="alert-circle" size={24} color={theme.destructive} />
+          <ThemedText type="body" style={{ color: theme.destructive, marginTop: Spacing.sm }}>
             Failed to load workouts
           </ThemedText>
           <Pressable 

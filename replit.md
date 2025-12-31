@@ -10,6 +10,7 @@ Calibrex is a React Native (Expo) mobile application designed to connect to a Bl
 - BLE sensor connection with battery monitoring
 - Real-time rep counting with exercise-specific or auto-detection modes
 - Workout session tracking with set management
+- Workout history stored in database with viewing past workouts
 - User settings for personalization (avatar, display name, haptic feedback)
 
 ## User Preferences
@@ -26,7 +27,7 @@ Preferred communication style: Simple, everyday language.
 
 **Navigation**: React Navigation with native stack
 - Stack-only navigation (no tabs)
-- Primary flow: Workout → Settings (modal) → Workout Summary (modal)
+- Primary flow: Workout → Settings (modal) → Workout Summary (modal) → History (modal)
 - Uses `@react-navigation/native-stack` for native performance
 
 **State Management**:
@@ -64,8 +65,8 @@ Preferred communication style: Simple, everyday language.
 **Server-side**:
 - PostgreSQL database configured via Drizzle ORM
 - Schema defined in `shared/schema.ts`
-- Currently includes basic users table
-- In-memory storage (`MemStorage`) as fallback
+- Tables: users, workouts (stores workout history with date, reps, duration, exercises)
+- API endpoints: POST/GET /api/workouts for saving and retrieving workout history
 
 ### Rep Counting Algorithm
 

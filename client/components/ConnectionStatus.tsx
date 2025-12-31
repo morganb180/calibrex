@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { View, StyleSheet } from "react-native";
+import { View, StyleSheet, Pressable } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import Animated, {
   useAnimatedStyle,
@@ -19,9 +19,10 @@ export type ConnectionState = "disconnected" | "connecting" | "connected";
 interface ConnectionStatusProps {
   state: ConnectionState;
   batteryLevel?: number;
+  onPress?: () => void;
 }
 
-export function ConnectionStatus({ state, batteryLevel }: ConnectionStatusProps) {
+export function ConnectionStatus({ state, batteryLevel, onPress }: ConnectionStatusProps) {
   const { theme } = useTheme();
   const rotation = useSharedValue(0);
   const opacity = useSharedValue(1);
@@ -90,8 +91,8 @@ export function ConnectionStatus({ state, batteryLevel }: ConnectionStatusProps)
     return "battery";
   };
 
-  return (
-    <View style={[styles.container, { backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}>
+  const content = (
+    <>
       <View style={styles.leftContent}>
         <Animated.View style={animatedIconStyle}>
           <Feather name={getIconName()} size={20} color={getStatusColor()} />
@@ -107,7 +108,34 @@ export function ConnectionStatus({ state, batteryLevel }: ConnectionStatusProps)
             {batteryLevel}%
           </ThemedText>
         </View>
+      ) : state === "disconnected" ? (
+        <View style={styles.tapHint}>
+          <ThemedText type="small" style={{ color: theme.primary }}>
+            Tap to connect
+          </ThemedText>
+          <Feather name="chevron-right" size={16} color={theme.primary} />
+        </View>
       ) : null}
+    </>
+  );
+
+  if (state === "disconnected" && onPress) {
+    return (
+      <Pressable
+        onPress={onPress}
+        style={({ pressed }) => [
+          styles.container,
+          { backgroundColor: theme.backgroundDefault, borderColor: theme.primary, opacity: pressed ? 0.7 : 1 },
+        ]}
+      >
+        {content}
+      </Pressable>
+    );
+  }
+
+  return (
+    <View style={[styles.container, { backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}>
+      {content}
     </View>
   );
 }
@@ -131,6 +159,11 @@ const styles = StyleSheet.create({
     fontWeight: "500",
   },
   batteryContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.xs,
+  },
+  tapHint: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.xs,

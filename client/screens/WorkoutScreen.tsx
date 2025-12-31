@@ -18,6 +18,7 @@ import { Spacing } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 import { Exercise, createRepCounter } from "@/lib/repCounter";
 import { startSensorSimulation, stopSensorSimulation, isSensorSimulating } from "@/lib/sensorSimulator";
+import { DevicePairingModal, DiscoveredDevice } from "@/components/DevicePairingModal";
 import {
   getSelectedExercise,
   setSelectedExercise,
@@ -42,6 +43,8 @@ export default function WorkoutScreen() {
   const [hapticEnabled, setHapticEnabledState] = useState(true);
   const [setNumber, setSetNumber] = useState(0);
   const [startTime, setStartTime] = useState<number | null>(null);
+  const [isPairingModalVisible, setIsPairingModalVisible] = useState(false);
+  const [connectedDevice, setConnectedDevice] = useState<DiscoveredDevice | null>(null);
 
   const repCounterRef = useRef<ReturnType<typeof createRepCounter> | null>(null);
 
@@ -106,12 +109,22 @@ export default function WorkoutScreen() {
     }
   };
 
-  const startWorkout = () => {
+  const handleOpenPairingModal = () => {
+    setIsPairingModalVisible(true);
+  };
+
+  const handleClosePairingModal = () => {
+    setIsPairingModalVisible(false);
+  };
+
+  const handleDeviceSelected = (device: DiscoveredDevice) => {
     setConnectionState("connecting");
+    setIsPairingModalVisible(false);
     
     setTimeout(() => {
       setConnectionState("connected");
-      setBatteryLevel(87);
+      setConnectedDevice(device);
+      setBatteryLevel(device.isSimulated ? 87 : Math.floor(Math.random() * 40) + 60);
       setIsWorkoutActive(true);
       setRepCount(0);
 
@@ -122,9 +135,15 @@ export default function WorkoutScreen() {
         handleSetEnd
       );
 
-      startSensorSimulation((gyroX, gyroY, gyroZ) => {
-        repCounterRef.current?.processSample(gyroX, gyroY, gyroZ);
-      });
+      if (device.isSimulated) {
+        startSensorSimulation((gyroX, gyroY, gyroZ) => {
+          repCounterRef.current?.processSample(gyroX, gyroY, gyroZ);
+        });
+      }
+
+      if (hapticEnabled) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
     }, 1500);
   };
 
@@ -134,24 +153,25 @@ export default function WorkoutScreen() {
     repCounterRef.current?.reset();
     setIsWorkoutActive(false);
     setConnectionState("disconnected");
+    setConnectedDevice(null);
     setBatteryLevel(undefined);
     setRepCount(0);
     setIsSetActive(false);
     setStartTime(null);
   };
 
+  const getButtonText = () => {
+    if (connectionState === "connecting") return "Connecting...";
+    if (isWorkoutActive) return "Stop Workout";
+    return "Connect to Start";
+  };
+
   const handleButtonPress = () => {
     if (isWorkoutActive) {
       stopWorkout();
     } else {
-      startWorkout();
+      handleOpenPairingModal();
     }
-  };
-
-  const getButtonText = () => {
-    if (connectionState === "connecting") return "Connecting...";
-    if (isWorkoutActive) return "Stop Workout";
-    return "Start Workout";
   };
 
   return (
@@ -183,7 +203,11 @@ export default function WorkoutScreen() {
         </View>
 
         <View style={styles.statusSection}>
-          <ConnectionStatus state={connectionState} batteryLevel={batteryLevel} />
+          <ConnectionStatus
+            state={connectionState}
+            batteryLevel={batteryLevel}
+            onPress={connectionState === "disconnected" ? handleOpenPairingModal : undefined}
+          />
         </View>
 
         <View style={styles.counterSection}>
@@ -205,6 +229,13 @@ export default function WorkoutScreen() {
           </Button>
         </View>
       </View>
+
+      <DevicePairingModal
+        visible={isPairingModalVisible}
+        onClose={handleClosePairingModal}
+        onDeviceSelected={handleDeviceSelected}
+        isConnecting={connectionState === "connecting"}
+      />
     </ThemedView>
   );
 }

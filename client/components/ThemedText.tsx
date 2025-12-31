@@ -41,7 +41,9 @@ export function ThemedText({
     }
   };
 
+  const useMonoFont = type === "body" || type === "small" || type === "caption" || type === "label";
+  
   return (
-    <Text style={[{ color: theme.text, fontFamily: Fonts.primary }, getTypeStyle(), style]} {...rest} />
+    <Text style={[{ color: theme.text, fontFamily: useMonoFont ? Fonts.primary : undefined }, getTypeStyle(), style]} {...rest} />
   );
 }

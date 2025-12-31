@@ -35,39 +35,25 @@ import {
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
-function MetricCard({ 
+function CompactMetric({ 
   label, 
   value, 
-  unit,
   color,
-  size = "medium"
 }: { 
   label: string; 
   value: string | number; 
-  unit?: string;
   color?: string;
-  size?: "small" | "medium" | "large";
 }) {
   const { theme } = useTheme();
   
   return (
-    <View style={[styles.metricCard, { backgroundColor: theme.backgroundSecondary }]}>
-      <ThemedText type="label" style={{ color: theme.textTertiary }}>
+    <View style={styles.compactMetric}>
+      <ThemedText type="h3" style={{ color: color || theme.text }}>
+        {value}
+      </ThemedText>
+      <ThemedText type="caption" style={{ color: theme.textTertiary }}>
         {label}
       </ThemedText>
-      <View style={styles.metricValueRow}>
-        <ThemedText 
-          type={size === "large" ? "h1" : size === "medium" ? "h2" : "h3"} 
-          style={{ color: color || theme.text }}
-        >
-          {value}
-        </ThemedText>
-        {unit ? (
-          <ThemedText type="small" style={{ color: theme.textSecondary, marginLeft: Spacing.xs }}>
-            {unit}
-          </ThemedText>
-        ) : null}
-      </View>
     </View>
   );
 }
@@ -435,34 +421,39 @@ export default function WorkoutScreen() {
         </View>
 
         {isWorkoutActive ? (
-          <ScrollView 
-            style={styles.scrollView}
-            contentContainerStyle={styles.scrollContent}
-            showsVerticalScrollIndicator={false}
-          >
-            <View style={styles.connectionRow}>
-              <ConnectionStatus
-                state={connectionState}
-                batteryLevel={batteryLevel}
+          <>
+            <ScrollView 
+              style={styles.scrollView}
+              contentContainerStyle={[styles.scrollContent, { paddingBottom: 120 + insets.bottom }]}
+              showsVerticalScrollIndicator={false}
+            >
+              <View style={styles.connectionRow}>
+                <ConnectionStatus
+                  state={connectionState}
+                  batteryLevel={batteryLevel}
+                />
+              </View>
+
+              <LiveMetric value={repCount} isActive={isSetActive} />
+
+              <RepWaveform
+                ref={waveformRef}
+                isActive={isSetActive}
+                primaryAxis={repCounterRef.current?.getPrimaryAxis() || null}
               />
-            </View>
 
-            <LiveMetric value={repCount} isActive={isSetActive} />
+              <View style={[styles.metricsStrip, { backgroundColor: theme.backgroundSecondary }]}>
+                <CompactMetric label="REPS" value={getTotalReps()} color={theme.primary} />
+                <View style={[styles.metricDivider, { backgroundColor: theme.border }]} />
+                <CompactMetric label="SETS" value={getTotalSets()} />
+                <View style={[styles.metricDivider, { backgroundColor: theme.border }]} />
+                <CompactMetric label="TIME" value={formatTime(elapsedTime)} />
+                <View style={[styles.metricDivider, { backgroundColor: theme.border }]} />
+                <CompactMetric label="EXERCISES" value={workoutExercises.length} />
+              </View>
+            </ScrollView>
 
-            <RepWaveform
-              ref={waveformRef}
-              isActive={isSetActive}
-              primaryAxis={repCounterRef.current?.getPrimaryAxis() || null}
-            />
-
-            <View style={styles.metricsGrid}>
-              <MetricCard label="TOTAL REPS" value={getTotalReps()} color={theme.primary} />
-              <MetricCard label="SETS" value={getTotalSets()} />
-              <MetricCard label="WORKOUT" value={formatTime(elapsedTime)} />
-              <MetricCard label="EXERCISES" value={workoutExercises.length} />
-            </View>
-
-            <View style={styles.controlSection}>
+            <View style={[styles.stickyFooter, { paddingBottom: insets.bottom + Spacing.md, backgroundColor: theme.backgroundDefault }]}>
               <ExercisePicker
                 selectedExercise={exercise}
                 onSelectExercise={handleExerciseChange}
@@ -486,7 +477,7 @@ export default function WorkoutScreen() {
                 </Button>
               )}
             </View>
-          </ScrollView>
+          </>
         ) : (
           <View style={styles.disconnectedContainer}>
             <View style={styles.heroSection}>
@@ -572,7 +563,7 @@ const styles = StyleSheet.create({
   },
   liveMetricContainer: {
     alignItems: "center",
-    paddingVertical: Spacing.xxl,
+    paddingVertical: Spacing.lg,
   },
   liveMetricValue: {
     lineHeight: 80,
@@ -584,35 +575,47 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.xs,
     paddingHorizontal: Spacing.md,
     borderRadius: BorderRadius.full,
-    marginTop: Spacing.lg,
+    marginTop: Spacing.md,
   },
   activeDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
   },
-  metricsGrid: {
+  metricsStrip: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    gap: Spacing.sm,
-    marginBottom: Spacing.xl,
-  },
-  metricCard: {
-    flex: 1,
-    minWidth: "45%",
-    padding: Spacing.lg,
+    alignItems: "center",
+    justifyContent: "space-around",
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.sm,
     borderRadius: BorderRadius.md,
-    gap: Spacing.xs,
+    marginBottom: Spacing.md,
   },
-  metricValueRow: {
-    flexDirection: "row",
-    alignItems: "baseline",
+  compactMetric: {
+    alignItems: "center",
+    flex: 1,
   },
-  controlSection: {
-    gap: Spacing.lg,
+  metricDivider: {
+    width: 1,
+    height: 32,
+    opacity: 0.3,
+  },
+  stickyFooter: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingTop: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+    gap: Spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: "rgba(255,255,255,0.1)",
   },
   mainButton: {
     width: "100%",
+  },
+  controlSection: {
+    gap: Spacing.lg,
   },
   disconnectedContainer: {
     flex: 1,

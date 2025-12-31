@@ -1,27 +1,23 @@
-import React, { useEffect, useRef, useMemo, useCallback, useState, forwardRef, useImperativeHandle } from "react";
+import React, { useRef, useCallback, useState, forwardRef, useImperativeHandle } from "react";
 import { View, StyleSheet, Dimensions } from "react-native";
 import Animated, {
   useSharedValue,
-  useAnimatedProps,
   useAnimatedStyle,
   withTiming,
   withSequence,
   withSpring,
   Easing,
-  runOnJS,
 } from "react-native-reanimated";
-import Svg, { Path, Defs, LinearGradient, Stop, G, Circle } from "react-native-svg";
+import Svg, { Path, Defs, LinearGradient, Stop, G, Circle, RadialGradient } from "react-native-svg";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { ThemedText } from "./ThemedText";
 
-const AnimatedCircle = Animated.createAnimatedComponent(Circle);
-
-const CHART_HEIGHT = 120;
-const CHART_PADDING = 16;
-const MAX_DATA_POINTS = 60;
+const CHART_HEIGHT = 100;
+const CHART_PADDING = 12;
+const MAX_DATA_POINTS = 80;
 const BASELINE_Y = CHART_HEIGHT / 2;
-const UPDATE_BATCH_SIZE = 3;
+const UPDATE_BATCH_SIZE = 2;
 
 interface WaveformDataPoint {
   value: number;
@@ -47,8 +43,11 @@ export const RepWaveform = forwardRef<RepWaveformHandle, RepWaveformProps>(
     const chartWidth = screenWidth - Spacing.lg * 2 - CHART_PADDING * 2;
     
     const dataPointsRef = useRef<WaveformDataPoint[]>([]);
+    const previousRepDataRef = useRef<WaveformDataPoint[]>([]);
     const sampleCountRef = useRef(0);
+    const currentRepStartIndex = useRef(0);
     const pulseOpacity = useSharedValue(0);
+    const glowIntensity = useSharedValue(0.3);
     const [renderTrigger, setRenderTrigger] = useState(0);
 
     const getValue = useCallback((data: { x: number; y: number; z: number }): number => {
@@ -74,31 +73,49 @@ export const RepWaveform = forwardRef<RepWaveformHandle, RepWaveformProps>(
 
       if (dataPointsRef.current.length > MAX_DATA_POINTS) {
         dataPointsRef.current.shift();
+        if (currentRepStartIndex.current > 0) {
+          currentRepStartIndex.current--;
+        }
       }
+
+      const absValue = Math.abs(value);
+      const normalizedIntensity = Math.min(absValue / 300, 1);
+      glowIntensity.value = withTiming(0.3 + normalizedIntensity * 0.5, { duration: 50 });
 
       sampleCountRef.current += 1;
       if (sampleCountRef.current >= UPDATE_BATCH_SIZE) {
         sampleCountRef.current = 0;
         triggerRender();
       }
-    }, [getValue, triggerRender]);
+    }, [getValue, triggerRender, glowIntensity]);
 
     const markRepPeak = useCallback(() => {
       if (dataPointsRef.current.length > 0) {
         dataPointsRef.current[dataPointsRef.current.length - 1].isRepPeak = true;
+        
+        const repData = dataPointsRef.current.slice(currentRepStartIndex.current);
+        previousRepDataRef.current = repData.map(p => ({ ...p }));
+        currentRepStartIndex.current = dataPointsRef.current.length;
       }
       
       pulseOpacity.value = withSequence(
-        withTiming(1, { duration: 100 }),
-        withTiming(0, { duration: 400, easing: Easing.out(Easing.ease) })
+        withTiming(1, { duration: 80 }),
+        withTiming(0, { duration: 350, easing: Easing.out(Easing.ease) })
+      );
+      
+      glowIntensity.value = withSequence(
+        withSpring(1, { damping: 6, stiffness: 400 }),
+        withTiming(0.3, { duration: 400 })
       );
       
       triggerRender();
-    }, [pulseOpacity, triggerRender]);
+    }, [pulseOpacity, glowIntensity, triggerRender]);
 
     const reset = useCallback(() => {
       dataPointsRef.current = [];
+      previousRepDataRef.current = [];
       sampleCountRef.current = 0;
+      currentRepStartIndex.current = 0;
       setRenderTrigger(0);
     }, []);
 
@@ -108,56 +125,75 @@ export const RepWaveform = forwardRef<RepWaveformHandle, RepWaveformProps>(
       reset,
     }), [pushSample, markRepPeak, reset]);
 
-    useEffect(() => {
-      if (!isActive) {
-        reset();
-      }
-    }, [isActive, reset]);
-
-    const { pathData, peaks } = useMemo(() => {
-      const points = dataPointsRef.current;
-      if (points.length < 2) {
-        return { pathData: "", peaks: [] as { x: number; y: number }[] };
-      }
-
-      const maxValue = Math.max(...points.map((p) => Math.abs(p.value)), 150);
+    const generatePath = (points: WaveformDataPoint[], maxValue: number): string => {
+      if (points.length < 2) return "";
+      
+      const stepX = chartWidth / (MAX_DATA_POINTS - 1);
+      const startOffset = MAX_DATA_POINTS - points.length;
+      
       const normalizeY = (value: number) => {
-        const normalized = (value / maxValue) * (CHART_HEIGHT / 2 - 10);
+        const normalized = (value / maxValue) * (CHART_HEIGHT / 2 - 8);
         return BASELINE_Y - normalized;
       };
 
-      const stepX = chartWidth / (MAX_DATA_POINTS - 1);
-      const peakPositions: { x: number; y: number }[] = [];
-
       let d = "";
       points.forEach((point, index) => {
-        const x = index * stepX;
+        const x = (startOffset + index) * stepX;
         const y = normalizeY(point.value);
 
         if (index === 0) {
           d += `M ${x} ${y}`;
         } else {
-          const prevX = (index - 1) * stepX;
+          const prevX = (startOffset + index - 1) * stepX;
           const prevY = normalizeY(points[index - 1].value);
-          const cpX1 = prevX + stepX / 3;
-          const cpX2 = x - stepX / 3;
+          const tension = 0.3;
+          const cpX1 = prevX + (x - prevX) * tension;
+          const cpX2 = x - (x - prevX) * tension;
           d += ` C ${cpX1} ${prevY} ${cpX2} ${y} ${x} ${y}`;
         }
+      });
 
+      return d;
+    };
+
+    const { pathData, ghostPathData, peaks, maxValue } = React.useMemo(() => {
+      const points = dataPointsRef.current;
+      const ghostPoints = previousRepDataRef.current;
+      
+      const allValues = [...points.map(p => Math.abs(p.value)), ...ghostPoints.map(p => Math.abs(p.value))];
+      const max = Math.max(...allValues, 150);
+      
+      const stepX = chartWidth / (MAX_DATA_POINTS - 1);
+      const startOffset = MAX_DATA_POINTS - points.length;
+      const peakPositions: { x: number; y: number }[] = [];
+      
+      const normalizeY = (value: number) => {
+        const normalized = (value / max) * (CHART_HEIGHT / 2 - 8);
+        return BASELINE_Y - normalized;
+      };
+      
+      points.forEach((point, index) => {
         if (point.isRepPeak) {
+          const x = (startOffset + index) * stepX;
+          const y = normalizeY(point.value);
           peakPositions.push({ x, y });
         }
       });
 
-      return { pathData: d, peaks: peakPositions };
+      return {
+        pathData: generatePath(points, max),
+        ghostPathData: generatePath(ghostPoints, max),
+        peaks: peakPositions,
+        maxValue: max,
+      };
     }, [renderTrigger, chartWidth]);
-
-    const animatedPulseProps = useAnimatedProps(() => ({
-      opacity: pulseOpacity.value,
-    }));
 
     const animatedPulseStyle = useAnimatedStyle(() => ({
       opacity: pulseOpacity.value,
+    }));
+
+    const animatedGlowStyle = useAnimatedStyle(() => ({
+      opacity: glowIntensity.value,
     }));
 
     if (!isActive) {
@@ -175,9 +211,17 @@ export const RepWaveform = forwardRef<RepWaveformHandle, RepWaveformProps>(
     return (
       <View style={[styles.container, { backgroundColor: theme.backgroundSecondary }]}>
         <View style={styles.header}>
-          <ThemedText type="label" style={{ color: theme.textTertiary }}>
+          <ThemedText type="caption" style={{ color: theme.textTertiary }}>
             MOTION
           </ThemedText>
+          {previousRepDataRef.current.length > 0 ? (
+            <View style={styles.legendRow}>
+              <View style={[styles.legendDot, { backgroundColor: theme.primary }]} />
+              <ThemedText type="caption" style={{ color: theme.textTertiary }}>Current</ThemedText>
+              <View style={[styles.legendDot, { backgroundColor: theme.primary, opacity: 0.3 }]} />
+              <ThemedText type="caption" style={{ color: theme.textTertiary }}>Previous</ThemedText>
+            </View>
+          ) : null}
         </View>
         
         <Svg
@@ -187,42 +231,78 @@ export const RepWaveform = forwardRef<RepWaveformHandle, RepWaveformProps>(
         >
           <Defs>
             <LinearGradient id="lineGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-              <Stop offset="0%" stopColor={theme.primary} stopOpacity={0.3} />
-              <Stop offset="50%" stopColor={theme.primary} stopOpacity={1} />
+              <Stop offset="0%" stopColor={theme.primary} stopOpacity={0.2} />
+              <Stop offset="60%" stopColor={theme.primary} stopOpacity={0.8} />
               <Stop offset="100%" stopColor={theme.primary} stopOpacity={1} />
             </LinearGradient>
-            <LinearGradient id="glowGradient" x1="0%" y1="0%" x2="0%" y2="100%">
-              <Stop offset="0%" stopColor={theme.primary} stopOpacity={0.4} />
-              <Stop offset="100%" stopColor={theme.primary} stopOpacity={0} />
+            <LinearGradient id="glowGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+              <Stop offset="0%" stopColor={theme.primary} stopOpacity={0} />
+              <Stop offset="60%" stopColor={theme.primary} stopOpacity={0.4} />
+              <Stop offset="100%" stopColor={theme.primary} stopOpacity={0.6} />
             </LinearGradient>
+            <RadialGradient id="peakGlow" cx="50%" cy="50%" r="50%">
+              <Stop offset="0%" stopColor={theme.primary} stopOpacity={0.8} />
+              <Stop offset="100%" stopColor={theme.primary} stopOpacity={0} />
+            </RadialGradient>
           </Defs>
 
           <Path
             d={`M 0 ${BASELINE_Y} L ${chartWidth} ${BASELINE_Y}`}
             stroke={theme.border}
             strokeWidth={1}
-            strokeDasharray="4,4"
-            opacity={0.5}
+            strokeDasharray="2,6"
+            opacity={0.3}
           />
+
+          {ghostPathData ? (
+            <Path
+              d={ghostPathData}
+              stroke={theme.primary}
+              strokeWidth={2}
+              fill="none"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              opacity={0.15}
+              strokeDasharray="4,4"
+            />
+          ) : null}
 
           {pathData ? (
             <G>
               <Path
                 d={pathData}
                 stroke={theme.primary}
-                strokeWidth={3}
+                strokeWidth={6}
                 fill="none"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                opacity={0.3}
+                opacity={0.15}
+              />
+              <Path
+                d={pathData}
+                stroke={theme.primary}
+                strokeWidth={4}
+                fill="none"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                opacity={0.25}
               />
               <Path
                 d={pathData}
                 stroke="url(#lineGradient)"
-                strokeWidth={2}
+                strokeWidth={2.5}
                 fill="none"
                 strokeLinecap="round"
                 strokeLinejoin="round"
+              />
+              <Path
+                d={pathData}
+                stroke="#ffffff"
+                strokeWidth={1}
+                fill="none"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                opacity={0.4}
               />
             </G>
           ) : null}
@@ -232,28 +312,24 @@ export const RepWaveform = forwardRef<RepWaveformHandle, RepWaveformProps>(
               <Circle
                 cx={peak.x}
                 cy={peak.y}
-                r={8}
-                fill={theme.primary}
-                opacity={0.2}
+                r={12}
+                fill="url(#peakGlow)"
               />
               <Circle
                 cx={peak.x}
                 cy={peak.y}
-                r={4}
+                r={5}
                 fill={theme.primary}
+              />
+              <Circle
+                cx={peak.x}
+                cy={peak.y}
+                r={3}
+                fill="#ffffff"
+                opacity={0.6}
               />
             </G>
           ))}
-
-          {peaks.length > 0 ? (
-            <AnimatedCircle
-              cx={peaks[peaks.length - 1]?.x || 0}
-              cy={peaks[peaks.length - 1]?.y || BASELINE_Y}
-              r={16}
-              fill={theme.primary}
-              animatedProps={animatedPulseProps}
-            />
-          ) : null}
         </Svg>
 
         <Animated.View
@@ -281,11 +357,25 @@ const styles = StyleSheet.create({
   container: {
     borderRadius: BorderRadius.md,
     padding: CHART_PADDING,
-    marginBottom: Spacing.lg,
+    marginBottom: Spacing.md,
     overflow: "hidden",
   },
   header: {
-    marginBottom: Spacing.sm,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: Spacing.xs,
+  },
+  legendRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  legendDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    marginLeft: 8,
   },
   chart: {
     alignSelf: "center",

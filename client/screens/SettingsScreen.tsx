@@ -37,7 +37,6 @@ export default function SettingsScreen() {
   const [displayName, setDisplayNameState] = useState("");
   const [avatarIdx, setAvatarIdx] = useState(0);
   const [hapticEnabled, setHapticEnabledState] = useState(true);
-  const [hasChanges, setHasChanges] = useState(false);
 
   useEffect(() => {
     loadSettings();
@@ -52,31 +51,23 @@ export default function SettingsScreen() {
     setHapticEnabledState(haptic);
   };
 
-  const handleNameChange = (text: string) => {
+  const handleNameChange = async (text: string) => {
     setDisplayNameState(text);
-    setHasChanges(true);
+    await setDisplayName(text || "Athlete");
   };
 
-  const handleAvatarSelect = (index: number) => {
+  const handleAvatarSelect = async (index: number) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setAvatarIdx(index);
-    setHasChanges(true);
+    await setAvatarIndex(index);
   };
 
-  const handleHapticToggle = (value: boolean) => {
+  const handleHapticToggle = async (value: boolean) => {
     if (value) {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
     setHapticEnabledState(value);
-    setHasChanges(true);
-  };
-
-  const handleSave = async () => {
-    await setDisplayName(displayName || "Athlete");
-    await setAvatarIndex(avatarIdx);
-    await setHapticEnabled(hapticEnabled);
-    setHasChanges(false);
-    navigation.goBack();
+    await setHapticEnabled(value);
   };
 
   const handleResetStats = async () => {
@@ -89,21 +80,12 @@ export default function SettingsScreen() {
       headerLeft: () => (
         <Pressable onPress={() => navigation.goBack()}>
           <ThemedText type="body" style={{ color: theme.primary }}>
-            Cancel
+            Done
           </ThemedText>
         </Pressable>
       ),
-      headerRight: hasChanges
-        ? () => (
-            <Pressable onPress={handleSave}>
-              <ThemedText type="body" style={{ color: theme.primary, fontWeight: "600" }}>
-                Save
-              </ThemedText>
-            </Pressable>
-          )
-        : undefined,
     });
-  }, [navigation, hasChanges, theme.primary]);
+  }, [navigation, theme.primary]);
 
   return (
     <ThemedView style={styles.container}>

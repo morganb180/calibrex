@@ -9,7 +9,6 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { ThemedView } from "@/components/ThemedView";
 import { ThemedText } from "@/components/ThemedText";
-import { Button } from "@/components/Button";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -259,9 +258,15 @@ export default function WorkoutSummaryScreen({ route }: Props) {
         ) : null}
 
         <View style={styles.actionSection}>
-          <Button onPress={() => navigation.goBack()} style={styles.primaryButton}>
-            Done
-          </Button>
+          <Pressable 
+            onPress={() => navigation.goBack()} 
+            style={[styles.doneButton, { backgroundColor: theme.success }]}
+          >
+            <Feather name="check" size={20} color="#FFFFFF" style={{ marginRight: Spacing.sm }} />
+            <ThemedText type="h4" style={{ color: "#FFFFFF", fontWeight: "600" }}>
+              Done
+            </ThemedText>
+          </Pressable>
         </View>
       </ScrollView>
     </ThemedView>
@@ -355,7 +360,12 @@ const styles = StyleSheet.create({
   actionSection: {
     gap: Spacing.md,
   },
-  primaryButton: {
-    width: "100%",
+  doneButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    height: Spacing.buttonHeight,
+    borderRadius: BorderRadius.md,
+    paddingHorizontal: Spacing.xl,
   },
 });

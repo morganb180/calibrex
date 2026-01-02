@@ -13,8 +13,26 @@ import Animated, {
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
+import type { BLEState } from "@/lib/bleManager";
 
-export type ConnectionState = "disconnected" | "connecting" | "connected";
+export type ConnectionState = "disconnected" | "connecting" | "connected" | "streaming" | "recovering";
+
+export function bleStateToConnectionState(bleState: BLEState): ConnectionState {
+  switch (bleState) {
+    case "Disconnected":
+      return "disconnected";
+    case "Connecting":
+      return "connecting";
+    case "ConnectedIdle":
+      return "connected";
+    case "Streaming":
+      return "streaming";
+    case "Recovering":
+      return "recovering";
+    default:
+      return "disconnected";
+  }
+}
 
 interface ConnectionStatusProps {
   state: ConnectionState;
@@ -28,7 +46,7 @@ export function ConnectionStatus({ state, batteryLevel, onPress }: ConnectionSta
   const opacity = useSharedValue(1);
 
   useEffect(() => {
-    if (state === "connecting") {
+    if (state === "connecting" || state === "recovering") {
       rotation.value = withRepeat(
         withTiming(360, { duration: 2000, easing: Easing.linear }),
         -1,
@@ -59,7 +77,11 @@ export function ConnectionStatus({ state, batteryLevel, onPress }: ConnectionSta
       case "connecting":
         return "Connecting...";
       case "connected":
-        return "Calibrex Connected";
+        return "Ready to Stream";
+      case "streaming":
+        return "Streaming";
+      case "recovering":
+        return "Reconnecting...";
     }
   };
 
@@ -68,16 +90,23 @@ export function ConnectionStatus({ state, batteryLevel, onPress }: ConnectionSta
       case "disconnected":
         return theme.textTertiary;
       case "connecting":
+      case "recovering":
         return theme.primary;
       case "connected":
+        return theme.success;
+      case "streaming":
         return theme.success;
     }
   };
 
   const getIconName = (): React.ComponentProps<typeof Feather>["name"] => {
     switch (state) {
+      case "streaming":
+        return "activity";
       case "connected":
         return "check-circle";
+      case "recovering":
+        return "refresh-cw";
       default:
         return "bluetooth";
     }

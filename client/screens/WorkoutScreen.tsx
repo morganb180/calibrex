@@ -16,14 +16,14 @@ import Animated, {
 import { ThemedView } from "@/components/ThemedView";
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
-import { ConnectionStatus, ConnectionState } from "@/components/ConnectionStatus";
+import { ConnectionStatus, ConnectionState, bleStateToConnectionState } from "@/components/ConnectionStatus";
 import { ExercisePicker } from "@/components/ExercisePicker";
 import { RepWaveform, RepWaveformHandle } from "@/components/RepWaveform";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
-import { Exercise, createRepCounter } from "@/lib/repCounter";
-import { startSensorSimulation, stopSensorSimulation } from "@/lib/sensorSimulator";
+import { createRepCounterV2, Exercise, SetMetrics } from "@/lib/repCounterV2";
+import { createBLEManager, BLEManager, BLEState, SensorPacket } from "@/lib/bleManager";
 import { DevicePairingModal, DiscoveredDevice } from "@/components/DevicePairingModal";
 import {
   getSelectedExercise,
@@ -125,7 +125,8 @@ export default function WorkoutScreen() {
   const [currentExerciseIndex, setCurrentExerciseIndex] = useState<number>(-1);
   const [elapsedTime, setElapsedTime] = useState(0);
 
-  const repCounterRef = useRef<ReturnType<typeof createRepCounter> | null>(null);
+  const repCounterRef = useRef<ReturnType<typeof createRepCounterV2> | null>(null);
+  const bleManagerRef = useRef<BLEManager | null>(null);
   const waveformRef = useRef<RepWaveformHandle>(null);
   const currentExerciseIndexRef = useRef<number>(-1);
   const workoutExercisesRef = useRef<ExerciseData[]>([]);
@@ -171,7 +172,7 @@ export default function WorkoutScreen() {
   };
 
   const handleRepCounted = useCallback(
-    (count: number) => {
+    (count: number, metrics: { amplitude: number; tempo: number }) => {
       setRepCount(count);
       waveformRef.current?.markRepPeak();
       if (hapticEnabled) {
@@ -181,9 +182,17 @@ export default function WorkoutScreen() {
     [hapticEnabled]
   );
 
-  const handleGyroData = useCallback(
-    (data: { x: number; y: number; z: number }) => {
-      waveformRef.current?.pushSample(data);
+  const handlePacket = useCallback(
+    (packet: SensorPacket) => {
+      waveformRef.current?.pushSample(packet.gyro);
+      repCounterRef.current?.processPacket(packet);
+    },
+    []
+  );
+
+  const handleBLEStateChange = useCallback(
+    (bleState: BLEState) => {
+      setConnectionState(bleStateToConnectionState(bleState));
     },
     []
   );
@@ -200,18 +209,16 @@ export default function WorkoutScreen() {
   }, [hapticEnabled]);
 
   const handleSetEnd = useCallback(
-    (count: number) => {
+    (metrics: SetMetrics) => {
       setIsSetActive(false);
-      const endTime = Date.now();
-      const startTime = setStartTimeRef.current;
-      const duration = startTime ? Math.floor((endTime - startTime) / 1000) : 0;
+      const duration = Math.floor((metrics.endTime - metrics.startTime) / 1000);
       const exerciseIdx = currentExerciseIndexRef.current;
 
       if (hapticEnabled) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       }
 
-      if (count > 0 && exerciseIdx >= 0) {
+      if (metrics.reps > 0 && exerciseIdx >= 0) {
         setWorkoutExercises((prev) => {
           if (prev[exerciseIdx]) {
             const updated = prev.map((ex, idx) => {
@@ -220,7 +227,7 @@ export default function WorkoutScreen() {
                   ...ex,
                   sets: [
                     ...ex.sets,
-                    { reps: count, duration, timestamp: Date.now() },
+                    { reps: metrics.reps, duration, timestamp: Date.now() },
                   ],
                 };
               }
@@ -285,14 +292,31 @@ export default function WorkoutScreen() {
     setIsPairingModalVisible(false);
   };
 
-  const handleDeviceSelected = (device: DiscoveredDevice) => {
-    setConnectionState("connecting");
+  const handleDeviceSelected = async (device: DiscoveredDevice) => {
     setIsPairingModalVisible(false);
     
-    setTimeout(() => {
-      setConnectionState("connected");
+    repCounterRef.current = createRepCounterV2(exercise, {
+      onRep: handleRepCounted,
+      onSetStart: handleSetStart,
+      onSetEnd: handleSetEnd,
+    });
+
+    bleManagerRef.current = createBLEManager({
+      onStateChange: handleBLEStateChange,
+      onPacket: handlePacket,
+      onBatteryLevel: (level) => setBatteryLevel(level),
+      onError: (error) => console.warn("BLE Error:", error),
+    });
+
+    const connected = await bleManagerRef.current.connect({
+      id: device.id,
+      name: device.name,
+      rssi: device.rssi,
+      isSimulated: device.isSimulated,
+    });
+
+    if (connected) {
       setConnectedDevice(device);
-      setBatteryLevel(device.isSimulated ? 87 : Math.floor(Math.random() * 40) + 60);
       setIsWorkoutActive(true);
       setWorkoutStartTime(Date.now());
       setRepCount(0);
@@ -303,32 +327,28 @@ export default function WorkoutScreen() {
       currentExerciseIndexRef.current = 0;
       workoutExercisesRef.current = [initialExercise];
 
-      repCounterRef.current = createRepCounter(
-        exercise,
-        handleRepCounted,
-        handleSetStart,
-        handleSetEnd,
-        handleGyroData
-      );
-
-      if (device.isSimulated) {
-        startSensorSimulation((gyroX, gyroY, gyroZ) => {
-          repCounterRef.current?.processSample(gyroX, gyroY, gyroZ);
-        });
-      }
+      await bleManagerRef.current.startStreaming();
 
       if (hapticEnabled) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }
-    }, 1500);
+    }
   };
 
-  const endWorkout = () => {
+  const endWorkout = async () => {
     if (isSetActive && repCounterRef.current) {
       repCounterRef.current.forceEndSet();
     }
 
-    stopSensorSimulation();
+    if (bleManagerRef.current) {
+      await bleManagerRef.current.stopStreaming();
+      const sessionLog = bleManagerRef.current.exportSessionLogJSONL();
+      if (sessionLog) {
+        console.log("Session log saved:", sessionLog.split('\n').length, "entries");
+      }
+      bleManagerRef.current.disconnect();
+    }
+    
     repCounterRef.current?.reset();
     waveformRef.current?.reset();
 

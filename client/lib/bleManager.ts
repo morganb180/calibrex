@@ -1,3 +1,6 @@
+import { Platform } from 'react-native';
+import { createBLEService, BLEService } from './bleService';
+
 export type BLEState = 
   | "Disconnected"
   | "Connecting"
@@ -82,6 +85,7 @@ export function createBLEManager(
   let simulationInterval: NodeJS.Timeout | null = null;
   let simulationPhase = 0;
   let simulationCounter = 0;
+  let bleService: BLEService | null = null;
 
   function setState(newState: BLEState) {
     if (currentState !== newState) {
@@ -277,20 +281,17 @@ export function createBLEManager(
       return true;
     }
     
-    // Real BLE device streaming requires a development build with react-native-ble-plx.
-    // Web/Expo Go environment does not support real BLE - only simulated mode works.
-    // 
-    // Real device implementation would:
-    // 1. Get the GATT characteristic for sensor notifications
-    // 2. Write start command to the control characteristic
-    // 3. Subscribe to notification callbacks that call handlePacketReceived
-    // 4. Set state to Streaming and start watchdog on first packet
-    //
-    // For now, real BLE requires running in Expo dev build with native modules.
+    if (!bleService) {
+      callbacks.onError?.('BLE service not initialized');
+      return false;
+    }
     
-    callbacks.onError?.("Real BLE requires development build - use simulated mode on web/Expo Go");
-    setState("ConnectedIdle");
-    return false;
+    const success = await bleService.startStreaming();
+    if (success) {
+      setState("Streaming");
+      resetWatchdog();
+    }
+    return success;
   }
 
   async function connect(device: BLEDevice): Promise<boolean> {
@@ -302,14 +303,52 @@ export function createBLEManager(
     
     setState("Connecting");
     
-    await new Promise(resolve => setTimeout(resolve, 800));
-    
-    setState("ConnectedIdle");
-    
-    if (device.isSimulated) {
+    if (isSimulatedMode) {
+      await new Promise(resolve => setTimeout(resolve, 800));
+      setState("ConnectedIdle");
       callbacks.onBatteryLevel?.(87);
+      return true;
     }
     
+    if (Platform.OS === 'web') {
+      callbacks.onError?.('Real BLE not available on web - use simulated mode');
+      setState("Disconnected");
+      return false;
+    }
+    
+    bleService = createBLEService({
+      onConnectionStateChange: (connected) => {
+        if (!connected && currentState !== "Disconnected") {
+          onDisconnect();
+        }
+      },
+      onDataReceived: (data) => {
+        const packet = parsePacket(data.buffer as ArrayBuffer);
+        if (packet) {
+          handlePacketReceived(packet);
+        }
+      },
+      onBatteryLevel: (level) => {
+        callbacks.onBatteryLevel?.(level);
+      },
+      onError: (error) => {
+        callbacks.onError?.(error);
+      },
+    });
+    
+    if (!bleService.initialize()) {
+      setState("Disconnected");
+      return false;
+    }
+    
+    const connected = await bleService.connect(device.id);
+    if (!connected) {
+      setState("Disconnected");
+      bleService = null;
+      return false;
+    }
+    
+    setState("ConnectedIdle");
     return true;
   }
 
@@ -334,6 +373,10 @@ export function createBLEManager(
     stopWatchdog();
     stopSimulation();
     
+    if (bleService && !isSimulatedMode) {
+      await bleService.stopStreaming();
+    }
+    
     if (currentState === "Streaming") {
       setState("ConnectedIdle");
     }
@@ -341,11 +384,18 @@ export function createBLEManager(
     return true;
   }
 
-  function disconnect() {
+  async function disconnect() {
     streamingStartRequested = false;
     stopWatchdog();
     stopReconnectTimer();
     stopSimulation();
+    
+    if (bleService) {
+      await bleService.disconnect();
+      bleService.destroy();
+      bleService = null;
+    }
+    
     currentDevice = null;
     setState("Disconnected");
   }

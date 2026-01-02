@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { View, StyleSheet, Modal, Pressable, FlatList, ActivityIndicator, Platform } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -8,6 +8,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
+import { createBLEScanner, BLEScanner } from "@/lib/bleScanner";
 
 export interface DiscoveredDevice {
   id: string;
@@ -23,9 +24,12 @@ interface DevicePairingModalProps {
   isConnecting: boolean;
 }
 
-const SIMULATED_DEVICES: DiscoveredDevice[] = [
-  { id: "sim-calibrex-1", name: "Calibrex Sensor (Simulated)", rssi: -45, isSimulated: true },
-];
+const SIMULATED_DEVICE: DiscoveredDevice = { 
+  id: "sim-calibrex-1", 
+  name: "Calibrex Sensor (Simulated)", 
+  rssi: -45, 
+  isSimulated: true 
+};
 
 export function DevicePairingModal({
   visible,
@@ -38,24 +42,79 @@ export function DevicePairingModal({
   const [isScanning, setIsScanning] = useState(false);
   const [devices, setDevices] = useState<DiscoveredDevice[]>([]);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const scannerRef = useRef<BLEScanner | null>(null);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') {
+      scannerRef.current = createBLEScanner({
+        onDeviceFound: (device) => {
+          const newDevice: DiscoveredDevice = {
+            id: device.id,
+            name: device.name || 'Unknown Sensor',
+            rssi: device.rssi ?? undefined,
+            isSimulated: false,
+          };
+          setDevices(prev => {
+            const exists = prev.find(d => d.id === device.id);
+            if (exists) {
+              return prev.map(d => d.id === device.id ? { ...d, rssi: newDevice.rssi } : d);
+            }
+            return [...prev, newDevice];
+          });
+        },
+        onScanStart: () => {
+          setIsScanning(true);
+          setScanError(null);
+        },
+        onScanStop: () => {
+          setIsScanning(false);
+        },
+        onError: (error) => {
+          setScanError(error);
+          setIsScanning(false);
+        },
+      });
+    }
+
+    return () => {
+      scannerRef.current?.destroy();
+    };
+  }, []);
 
   useEffect(() => {
     if (visible) {
       startScan();
     } else {
+      scannerRef.current?.stopScan();
       setDevices([]);
       setSelectedDeviceId(null);
+      setScanError(null);
     }
   }, [visible]);
 
   const startScan = async () => {
     setIsScanning(true);
-    setDevices([]);
+    setDevices([SIMULATED_DEVICE]);
+    setScanError(null);
 
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    
-    setDevices(SIMULATED_DEVICES);
-    setIsScanning(false);
+    if (Platform.OS === 'web') {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      setIsScanning(false);
+      return;
+    }
+
+    if (scannerRef.current) {
+      try {
+        await scannerRef.current.startScan(10000);
+      } catch (e) {
+        setScanError('Failed to start scanning');
+        setIsScanning(false);
+      }
+    } else {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      setIsScanning(false);
+    }
   };
 
   const handleDevicePress = (device: DiscoveredDevice) => {

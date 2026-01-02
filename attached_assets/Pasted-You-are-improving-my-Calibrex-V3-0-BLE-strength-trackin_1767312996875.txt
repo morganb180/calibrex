@@ -1,0 +1,42 @@
+You are improving my Calibrex V3.0 BLE strength-tracking app. Two focus areas: (1) bulletproof BLE connectivity + streaming control, (2) more reliable rep/set detection from IMU packets.
+
+KNOWN BLE PROTOCOL
+- START streaming: write 0x01 to char UUID 0000BBBB-EAD3-11E7-80C1-9A214CF093AE
+- (Implement STOP): try write 0x00 (fallback 0x02) to same char
+- Subscribe to sensor stream: notify on UUID 00006666-EAD3-11E7-80C1-9A214CF093AE
+- Packet rate: ~18–22 Hz, 16 bytes per notify
+- Packet format: first 12 bytes = 6× int16 little-endian (accel xyz + gyro xyz), last 4 bytes = uint32 counter/timestamp
+
+CONNECTIVITY HARDENING (must implement)
+1) Explicit state machine: Disconnected → Connecting → ConnectedIdle → Streaming → Recovering
+2) Auto-reconnect: on disconnect, retry with backoff; on reconnect re-write START and resubscribe notify
+3) Stream health watchdog: if no packets for N ms (e.g., 600–1000ms), trigger Recovering (restart stream)
+4) Idempotent START: safe to call multiple times without double-start issues
+5) Clean STOP on workout end/background if needed (configurable)
+6) Logging: session log JSONL (wall-clock timestamp, counter, decoded values, raw hex) for offline replay
+
+ALGORITHM FINETUNING (must implement)
+Goal: minimize false positives; tolerate noisy motion; stable live count.
+1) Orientation-invariant signal:
+   - accelMagSq = ax*ax + ay*ay + az*az (avoid sqrt)
+   - optional gyroMagSq too; pick best per exercise or combine
+2) Baseline removal:
+   - short EWMA baseline and subtract (high-pass behavior) OR use delta of accelMagSq
+3) Smoothing:
+   - small moving average (3–5 samples) or EWMA (alpha ~0.3–0.5)
+4) Peak detection with hysteresis + debounce:
+   - dynamic threshold = baseline + k*MAD (or std) computed over last 1–2s window
+   - require rising through upper threshold AND falling below lower threshold before next rep
+   - minimum inter-rep interval (e.g., 300–500ms) and max interval gating for set logic
+5) Set segmentation:
+   - start set on first validated rep
+   - end set after inactivity timeout (e.g., 6–10s with no reps) OR energy below threshold
+6) Output per set: reps, start/end time, average tempo, amplitude consistency (simple quality score)
+7) Offline “replay mode”:
+   - run algorithm against recorded logs to tune k, debounce, and inactivity threshold; print precision/recall metrics vs manually labeled reps
+
+DELIVERABLES
+- Updated BLE layer implementing the state machine, auto-reconnect, watchdog, START/STOP control, and session logging.
+- Updated rep/set detection module with dynamic threshold + hysteresis + debounce + set segmentation.
+- A small tuning harness (replay logs, print metrics) so we can iterate fast.
+Keep code clean, with comments, and avoid overbuilding UI. Focus on correctness and robustness.

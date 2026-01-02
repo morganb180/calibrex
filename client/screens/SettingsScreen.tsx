@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { View, StyleSheet, ScrollView, TextInput, Pressable, Switch } from "react-native";
+import { View, StyleSheet, ScrollView, TextInput, Pressable, Switch, Platform, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useNavigation } from "@react-navigation/native";
@@ -20,7 +20,13 @@ import {
   getHapticEnabled,
   setHapticEnabled,
   resetSetCount,
+  getHealthSyncEnabled,
+  setHealthSyncEnabled,
 } from "@/lib/storage";
+import {
+  isHealthKitAvailable,
+  requestHealthKitAuthorization,
+} from "@/lib/healthKit";
 
 const AVATARS = [
   require("@assets/images/avatars/avatar-curl.png"),
@@ -37,6 +43,8 @@ export default function SettingsScreen() {
   const [displayName, setDisplayNameState] = useState("");
   const [avatarIdx, setAvatarIdx] = useState(0);
   const [hapticEnabled, setHapticEnabledState] = useState(true);
+  const [healthSyncEnabled, setHealthSyncEnabledState] = useState(false);
+  const [healthKitAvailable, setHealthKitAvailable] = useState(false);
 
   useEffect(() => {
     loadSettings();
@@ -46,9 +54,12 @@ export default function SettingsScreen() {
     const name = await getDisplayName();
     const avatar = await getAvatarIndex();
     const haptic = await getHapticEnabled();
+    const healthSync = await getHealthSyncEnabled();
     setDisplayNameState(name);
     setAvatarIdx(avatar);
     setHapticEnabledState(haptic);
+    setHealthSyncEnabledState(healthSync);
+    setHealthKitAvailable(isHealthKitAvailable());
   };
 
   const handleNameChange = async (text: string) => {
@@ -73,6 +84,28 @@ export default function SettingsScreen() {
   const handleResetStats = async () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
     await resetSetCount();
+  };
+
+  const handleHealthSyncToggle = async (value: boolean) => {
+    if (value) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      const authStatus = await requestHealthKitAuthorization();
+      if (authStatus.isAuthorized) {
+        setHealthSyncEnabledState(true);
+        await setHealthSyncEnabled(true);
+      } else {
+        Alert.alert(
+          "Apple Health Access",
+          authStatus.error || "Unable to access Apple Health. Please enable access in Settings.",
+          [{ text: "OK" }]
+        );
+        setHealthSyncEnabledState(false);
+        await setHealthSyncEnabled(false);
+      }
+    } else {
+      setHealthSyncEnabledState(false);
+      await setHealthSyncEnabled(false);
+    }
   };
 
   useEffect(() => {
@@ -171,6 +204,30 @@ export default function SettingsScreen() {
             </View>
           </View>
         </View>
+
+        {Platform.OS === "ios" && healthKitAvailable ? (
+          <View style={styles.section}>
+            <ThemedText type="label" style={[styles.sectionTitle, { color: theme.textTertiary }]}>
+              APPLE HEALTH
+            </ThemedText>
+            <View style={[styles.card, { backgroundColor: theme.backgroundSecondary }]}>
+              <View style={styles.settingRow}>
+                <View style={styles.settingLabel}>
+                  <ThemedText type="body">Sync Workouts</ThemedText>
+                  <ThemedText type="caption" style={{ color: theme.textTertiary }}>
+                    Save completed workouts to Apple Health
+                  </ThemedText>
+                </View>
+                <Switch
+                  value={healthSyncEnabled}
+                  onValueChange={handleHealthSyncToggle}
+                  trackColor={{ false: theme.backgroundTertiary, true: theme.primary }}
+                  thumbColor="#FFFFFF"
+                />
+              </View>
+            </View>
+          </View>
+        ) : null}
 
         <View style={styles.section}>
           <ThemedText type="label" style={[styles.sectionTitle, { color: theme.textTertiary }]}>

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { View, StyleSheet, ScrollView, Pressable } from "react-native";
+import { View, StyleSheet, ScrollView, Pressable, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
@@ -13,8 +13,9 @@ import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 import { EXERCISE_LABELS, Exercise } from "@/lib/repCounter";
-import { getDisplayName, getAvatarIndex, ExerciseData } from "@/lib/storage";
+import { getDisplayName, getAvatarIndex, ExerciseData, getHealthSyncEnabled } from "@/lib/storage";
 import { apiRequest } from "@/lib/query-client";
+import { isHealthKitAvailable, saveStrengthWorkout, SaveWorkoutResult } from "@/lib/healthKit";
 
 const AVATARS = [
   require("@assets/images/avatars/avatar-curl.png"),
@@ -76,6 +77,8 @@ export default function WorkoutSummaryScreen({ route }: Props) {
   const [displayName, setDisplayNameState] = useState("Athlete");
   const [avatarIdx, setAvatarIdx] = useState(0);
   const hasSavedRef = useRef(false);
+  const [healthKitStatus, setHealthKitStatus] = useState<"idle" | "saving" | "success" | "error">("idle");
+  const [healthKitMessage, setHealthKitMessage] = useState("");
 
   const saveWorkoutMutation = useMutation({
     mutationFn: async (data: typeof safeWorkoutData) => {
@@ -104,10 +107,28 @@ export default function WorkoutSummaryScreen({ route }: Props) {
   }, []);
 
   useEffect(() => {
-    if (safeWorkoutData.totalReps > 0 && !hasSavedRef.current) {
-      hasSavedRef.current = true;
-      saveWorkoutMutation.mutate(safeWorkoutData);
-    }
+    const saveWorkouts = async () => {
+      if (safeWorkoutData.totalReps > 0 && !hasSavedRef.current) {
+        hasSavedRef.current = true;
+        saveWorkoutMutation.mutate(safeWorkoutData);
+
+        if (Platform.OS === "ios" && isHealthKitAvailable()) {
+          const healthSyncEnabled = await getHealthSyncEnabled();
+          if (healthSyncEnabled) {
+            setHealthKitStatus("saving");
+            const result: SaveWorkoutResult = await saveStrengthWorkout(safeWorkoutData);
+            if (result.success) {
+              setHealthKitStatus("success");
+              setHealthKitMessage("Saved to Apple Health");
+            } else {
+              setHealthKitStatus("error");
+              setHealthKitMessage(result.error || "Failed to save to Apple Health");
+            }
+          }
+        }
+      }
+    };
+    saveWorkouts();
   }, [safeWorkoutData]);
 
   const loadUserInfo = async () => {
@@ -170,9 +191,24 @@ export default function WorkoutSummaryScreen({ route }: Props) {
               Saving workout...
             </ThemedText>
           ) : saveWorkoutMutation.isSuccess ? (
-            <ThemedText type="caption" style={{ color: theme.success, marginTop: Spacing.xs }}>
-              Workout saved
-            </ThemedText>
+            <View style={{ alignItems: "center", marginTop: Spacing.xs }}>
+              <ThemedText type="caption" style={{ color: theme.success }}>
+                Workout saved
+              </ThemedText>
+              {healthKitStatus === "saving" ? (
+                <ThemedText type="caption" style={{ color: theme.textTertiary, marginTop: 2 }}>
+                  Syncing to Apple Health...
+                </ThemedText>
+              ) : healthKitStatus === "success" ? (
+                <ThemedText type="caption" style={{ color: theme.success, marginTop: 2 }}>
+                  {healthKitMessage}
+                </ThemedText>
+              ) : healthKitStatus === "error" ? (
+                <ThemedText type="caption" style={{ color: theme.warning, marginTop: 2 }}>
+                  {healthKitMessage}
+                </ThemedText>
+              ) : null}
+            </View>
           ) : null}
         </View>
 

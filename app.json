@@ -12,7 +12,9 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.calibrex.sensor",
       "infoPlist": {
-        "NSBluetoothAlwaysUsageDescription": "Calibrex needs Bluetooth to connect to your workout sensor."
+        "NSBluetoothAlwaysUsageDescription": "Calibrex needs Bluetooth to connect to your workout sensor.",
+        "NSHealthShareUsageDescription": "Calibrex uses Apple Health to read your fitness data for personalized insights.",
+        "NSHealthUpdateUsageDescription": "Calibrex saves your workouts to Apple Health so you can track your fitness progress."
       }
     },
     "android": {
@@ -41,7 +43,14 @@
           }
         }
       ],
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "react-native-health",
+        {
+          "healthSharePermission": "Calibrex uses Apple Health to read your fitness data for personalized insights.",
+          "healthUpdatePermission": "Calibrex saves your workouts to Apple Health so you can track your fitness progress."
+        }
+      ]
     ],
     "experiments": {
       "reactCompiler": true

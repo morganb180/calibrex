@@ -7,6 +7,7 @@ const KEYS = {
   HAPTIC_ENABLED: "calibrex_haptic_enabled",
   SELECTED_EXERCISE: "calibrex_selected_exercise",
   SET_COUNT: "calibrex_set_count",
+  HEALTH_SYNC_ENABLED: "calibrex_health_sync_enabled",
 };
 
 export interface SetData {
@@ -124,5 +125,22 @@ export async function resetSetCount(): Promise<void> {
     await AsyncStorage.setItem(KEYS.SET_COUNT, "0");
   } catch (error) {
     console.error("Error resetting set count:", error);
+  }
+}
+
+export async function getHealthSyncEnabled(): Promise<boolean> {
+  try {
+    const value = await AsyncStorage.getItem(KEYS.HEALTH_SYNC_ENABLED);
+    return value === "true";
+  } catch {
+    return false;
+  }
+}
+
+export async function setHealthSyncEnabled(enabled: boolean): Promise<void> {
+  try {
+    await AsyncStorage.setItem(KEYS.HEALTH_SYNC_ENABLED, enabled.toString());
+  } catch (error) {
+    console.error("Error saving health sync setting:", error);
   }
 }

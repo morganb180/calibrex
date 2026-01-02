@@ -47,11 +47,8 @@ export function createBLEScanner(callbacks: ScannerCallbacks) {
     
     await service.startScan(timeoutMs);
     
-    setTimeout(() => {
-      if (isScanning) {
-        stopScan();
-      }
-    }, timeoutMs);
+    isScanning = false;
+    callbacks.onScanStop?.();
     
     return true;
   }

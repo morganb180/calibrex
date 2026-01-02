@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { Platform, PermissionsAndroid } from 'react-native';
 import { BleManager, Device, Characteristic, State, BleError } from 'react-native-ble-plx';
 
 export const SENSOR_SERVICE_UUID = '0000AAAA-EAD2-11E7-80C1-9A214CF093AE';
@@ -75,7 +75,6 @@ export function createBLEService(callbacks: BLEServiceCallbacks) {
   async function requestPermissions(): Promise<boolean> {
     if (Platform.OS === 'android') {
       try {
-        const { PermissionsAndroid } = require('react-native');
         const apiLevel = Platform.Version;
         
         if (typeof apiLevel === 'number' && apiLevel >= 31) {

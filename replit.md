@@ -110,9 +110,40 @@ Configured in `babel.config.js` and `tsconfig.json`:
 - **pg 8.16**: PostgreSQL client
 - **http-proxy-middleware**: Development proxy
 
-### BLE (Planned)
-The app is architected to use BLE but currently includes a sensor simulator (`client/lib/sensorSimulator.ts`) for development. The BLE protocol is documented:
+### BLE Implementation
+The app supports both real BLE hardware and simulated mode for development:
+
+**Hardware Mode** (requires development build):
+- `react-native-ble-plx` for native Bluetooth access
+- Scans for devices advertising the Calibrex service UUID
+- Connects, discovers characteristics, and subscribes to data notifications
+- Reads battery level from standard BLE battery service
+
+**Simulated Mode** (works in Expo Go and web):
+- `client/lib/sensorSimulator.ts` generates realistic IMU packets
+- Simulates sensor movement patterns for testing rep detection
+- Always available as fallback when BLE unavailable
+
+**Key BLE Files**:
+- `client/lib/bleService.ts` - Low-level BLE operations (scan, connect, stream)
+- `client/lib/bleScanner.ts` - Device discovery with callbacks
+- `client/lib/bleManager.ts` - State machine managing connection lifecycle
+
+**BLE Protocol**:
 - Service UUID: `0000AAAA-EAD2-11E7-80C1-9A214CF093AE`
 - Control Characteristic: `0000BBBB-EAD3-11E7-80C1-9A214CF093AE`
 - Data Characteristic: `00006666-EAD3-11E7-80C1-9A214CF093AE`
 - Battery Service: `180F` / Characteristic: `2A19`
+
+**Development Build for Real BLE**:
+Real Bluetooth requires a native development build (not compatible with Expo Go):
+1. Install EAS CLI: `npm install -g eas-cli`
+2. Login to Expo: `eas login`
+3. Create development build: `eas build --profile development --platform ios` (or android)
+4. Install the build on your physical device
+5. Start the dev server: `npm run expo:dev`
+6. Open the development build and scan for your Calibrex sensor
+
+**Permissions** (configured in app.json):
+- iOS: NSBluetoothAlwaysUsageDescription, NSBluetoothPeripheralUsageDescription
+- Android: BLUETOOTH_SCAN, BLUETOOTH_CONNECT, ACCESS_FINE_LOCATION

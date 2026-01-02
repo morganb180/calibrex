@@ -55,7 +55,7 @@ export interface SessionLogEntry {
 }
 
 const DEFAULT_CONFIG: BLEManagerConfig = {
-  serviceUUID: "0000AAAA-EAD3-11E7-80C1-9A214CF093AE",
+  serviceUUID: "0000AAAA-EAD2-11E7-80C1-9A214CF093AE",
   controlCharUUID: "0000BBBB-EAD3-11E7-80C1-9A214CF093AE",
   sensorCharUUID: "00006666-EAD3-11E7-80C1-9A214CF093AE",
   startCommand: 0x01,

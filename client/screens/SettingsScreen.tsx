@@ -88,15 +88,26 @@ export default function SettingsScreen() {
 
   const handleHealthSyncToggle = async (value: boolean) => {
     if (value) {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      const authStatus = await requestHealthKitAuthorization();
-      if (authStatus.isAuthorized) {
-        setHealthSyncEnabledState(true);
-        await setHealthSyncEnabled(true);
-      } else {
+      try {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        const authStatus = await requestHealthKitAuthorization();
+        if (authStatus.isAuthorized) {
+          setHealthSyncEnabledState(true);
+          await setHealthSyncEnabled(true);
+        } else {
+          Alert.alert(
+            "Apple Health Access",
+            authStatus.error || "Unable to access Apple Health. Please enable access in Settings.",
+            [{ text: "OK" }]
+          );
+          setHealthSyncEnabledState(false);
+          await setHealthSyncEnabled(false);
+        }
+      } catch (error) {
+        console.error("HealthKit authorization error:", error);
         Alert.alert(
-          "Apple Health Access",
-          authStatus.error || "Unable to access Apple Health. Please enable access in Settings.",
+          "Apple Health Error",
+          "Failed to connect to Apple Health. Please try again.",
           [{ text: "OK" }]
         );
         setHealthSyncEnabledState(false);

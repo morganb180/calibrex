@@ -11,10 +11,16 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.calibrex.sensor",
+      "entitlements": {
+        "com.apple.developer.healthkit": true,
+        "com.apple.developer.healthkit.access": []
+      },
       "infoPlist": {
         "NSBluetoothAlwaysUsageDescription": "Calibrex needs Bluetooth to connect to your workout sensor.",
         "NSHealthShareUsageDescription": "Calibrex uses Apple Health to read your fitness data for personalized insights.",
-        "NSHealthUpdateUsageDescription": "Calibrex saves your workouts to Apple Health so you can track your fitness progress."
+        "NSHealthUpdateUsageDescription": "Calibrex saves your workouts to Apple Health so you can track your fitness progress.",
+        "ITSAppUsesNonExemptEncryption": false,
+        "UIBackgroundModes": ["processing"]
       }
     },
     "android": {
@@ -55,20 +61,29 @@
         "react-native-ble-plx",
         {
           "isBackgroundEnabled": false,
-          "modes": ["peripheral", "central"],
+          "modes": [
+            "peripheral",
+            "central"
+          ],
           "bluetoothAlwaysPermission": "Calibrex needs Bluetooth to connect to your workout sensor."
         }
       ],
       [
-        "react-native-health",
+        "@kingstinct/react-native-healthkit",
         {
-          "healthSharePermission": "Calibrex uses Apple Health to read your fitness data for personalized insights.",
-          "healthUpdatePermission": "Calibrex saves your workouts to Apple Health so you can track your fitness progress."
+          "NSHealthShareUsageDescription": "Calibrex uses Apple Health to read your fitness data for personalized insights.",
+          "NSHealthUpdateUsageDescription": "Calibrex saves your workouts to Apple Health so you can track your fitness progress."
         }
       ]
     ],
     "experiments": {
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "34cf14d0-f1b7-4d50-afe3-561f267d6618"
+      }
+    },
+    "owner": "morganb180"
   }
 }
